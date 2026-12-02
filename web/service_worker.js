@@ -9,8 +9,15 @@
 //   * navigation + app code -> network first, cache as fallback, so a new
 //     deploy is picked up on the next load instead of being pinned in a cache;
 //   * everything else same-origin -> cache first, refreshed in the background.
+//
+// A new worker installs but waits (no skipWaiting on install): the page notices
+// it and offers a reload, so open tabs are never switched under the user.
 
-const CACHE = 'montala-v1';
+// Stamped by the Pages workflow with the deployed commit SHA. A new deploy
+// therefore gets a brand-new cache, and the old one is dropped on activate;
+// the literal placeholder only survives a local, unreleased build.
+const CACHE_VERSION = '__MONTALA_CACHE_VERSION__';
+const CACHE = 'montala-' + CACHE_VERSION;
 
 const SHELL = [
   './',
@@ -42,8 +49,12 @@ self.addEventListener('install', (event) => {
         // Ignored: the file is optional, the runtime cache still fills it in.
       }
     }));
-    await self.skipWaiting();
   })());
+});
+
+// Sent by the page's "reload" banner once the user accepts the update.
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {

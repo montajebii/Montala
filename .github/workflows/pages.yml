@@ -46,6 +46,13 @@ jobs:
           # not shipped (kept only in case the backend ever reverts).
           rm -f _site/sqlite3.wasm _site/sqflite_sw.js
 
+      - name: Stamp the service worker cache version
+        run: |
+          VERSION="${GITHUB_SHA:0:12}"
+          sed -i "s/__MONTALA_CACHE_VERSION__/${VERSION}/" _site/service_worker.js
+          grep -q "${VERSION}" _site/service_worker.js
+          echo "service worker cache: montala-${VERSION}"
+
       - uses: actions/configure-pages@v5
         with:
           enablement: true

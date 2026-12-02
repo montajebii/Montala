@@ -52,3 +52,16 @@ flutter:
           weight: 500
         - asset: assets/fonts/Vazirmatn-Bold.ttf
           weight: 700
+    # The web engine's default text family is "Roboto", and when no local face
+    # is registered for it, it downloads one from fonts.gstatic.com. That host
+    # is unreachable in Iran, leaving default-family text without a face. The
+    # asset files are the same ones the Vazirmatn family above already bundles,
+    # so this only adds a FontManifest entry — no extra bytes in the build.
+    - family: Roboto
+      fonts:
+        - asset: assets/fonts/Vazirmatn-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Vazirmatn-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Vazirmatn-Bold.ttf
+          weight: 700

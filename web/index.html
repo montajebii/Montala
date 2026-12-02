@@ -57,7 +57,6 @@
     <div class="sub">در حال آماده‌سازی داده‌ها…</div>
     <div class="spinner"></div>
   </div>
-  <script src="flutter_bootstrap.js" async></script>
   <script>
     window.addEventListener('flutter-first-frame', function () {
       var el = document.getElementById('loading');
@@ -65,6 +64,19 @@
       el.style.opacity = '0';
       setTimeout(function () { el.remove(); }, 280);
     });
+
+    // If the engine never paints a frame, say so instead of spinning forever.
+    setTimeout(function () {
+      var el = document.getElementById('loading');
+      if (!el || el.style.opacity === '0') return;
+      var spinner = el.querySelector('.spinner');
+      if (spinner) spinner.style.display = 'none';
+      var sub = el.querySelector('.sub');
+      if (sub) {
+        sub.textContent = 'بارگذاری برنامه انجام نشد. اتصال اینترنت را بررسی کنید و صفحه را دوباره باز کنید.';
+      }
+    }, 30000);
   </script>
+  <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

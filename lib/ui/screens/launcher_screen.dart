@@ -12,6 +12,7 @@ import '../../core/util/jalali.dart';
 import '../app_scope.dart';
 import '../theme.dart';
 import '../widgets/android_download.dart';
+import '../widgets/ios_install_hint.dart';
 import '../widgets/common.dart';
 import 'about_screen.dart';
 import 'live_board_screen.dart';
@@ -148,6 +149,13 @@ class _LauncherScreenState extends State<LauncherScreen> {
                           ),
                         ],
                       ),
+                    ),
+                  ),
+                if (canOfferIosInstallHint)
+                  const SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(Space.l, 0, Space.l, Space.s),
+                      child: IosInstallHintCard(),
                     ),
                   ),
                 if (canOfferAndroidApp)

@@ -50,6 +50,32 @@
       margin-top: 6px;
     }
     @keyframes spin { to { transform: rotate(360deg); } }
+    #update-toast {
+      position: fixed;
+      inset-inline: 12px;
+      bottom: 12px;
+      z-index: 98;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: 14px;
+      background: #0F766E;
+      color: #fff;
+      font-family: "Vazirmatn", Tahoma, sans-serif;
+      font-size: 13px;
+      box-shadow: 0 10px 26px rgba(15,118,110,0.32);
+    }
+    #update-toast button {
+      border: 0;
+      border-radius: 9px;
+      padding: 6px 12px;
+      background: rgba(255, 255, 255, 0.18);
+      color: #fff;
+      font: inherit;
+      cursor: pointer;
+    }
   </style>
 </head>
 <body>
@@ -79,13 +105,67 @@
       }
     }, 30000);
   </script>
+  <div id="update-toast" role="status">
+    <span>نسخهٔ جدیدی از مُنتَلا آماده است.</span>
+    <button id="update-toast-reload" type="button">بارگذاری</button>
+  </div>
   <script src="flutter_bootstrap.js" async></script>
   <script>
-    // PWA: cache the app shell so the installed app opens without a network.
+    // PWA: cache the app shell so the installed app opens without a network,
+    // and offer a reload when a newer worker has finished installing. The cache
+    // name carries the deployed commit SHA (see the Pages workflow), so a new
+    // deploy never serves files from an older cache.
     if ('serviceWorker' in navigator) {
+      var toast = document.getElementById('update-toast');
+      var reloadButton = document.getElementById('update-toast-reload');
+      var waitingWorker = null;
+      var accepted = false;
+
+      var offerUpdate = function (worker) {
+        // On the very first install there is no controller and nothing to
+        // update yet.
+        if (!worker || !navigator.serviceWorker.controller) return;
+        waitingWorker = worker;
+        if (toast) toast.style.display = 'flex';
+      };
+
       window.addEventListener('load', function () {
-        navigator.serviceWorker.register('service_worker.js').catch(function (e) {
+        navigator.serviceWorker.register('service_worker.js').then(function (reg) {
+          if (reg.waiting) offerUpdate(reg.waiting);
+          reg.addEventListener('updatefound', function () {
+            var installing = reg.installing;
+            if (!installing) return;
+            installing.addEventListener('statechange', function () {
+              if (installing.state === 'installed') {
+                offerUpdate(reg.waiting || installing);
+              }
+            });
+          });
+        }).catch(function (e) {
           console.warn('service worker registration failed', e);
+        });
+      });
+
+      if (reloadButton) {
+        reloadButton.addEventListener('click', function () {
+          accepted = true;
+          if (!waitingWorker) { location.reload(); return; }
+          waitingWorker.postMessage({ type: 'SKIP_WAITING' });
+        });
+      }
+
+      // Only reload for an update the user asked for — never on the first
+      // install, where the new worker claims the page by itself.
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        if (accepted) location.reload();
+      });
+
+      // An installed app rarely navigates, so look for a newer worker whenever
+      // the window becomes visible again.
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState !== 'visible') return;
+        navigator.serviceWorker.getRegistration().then(function (reg) {
+          if (reg) reg.update();
         });
       });
     }

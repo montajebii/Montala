@@ -142,7 +142,19 @@ class AboutScreen extends StatelessWidget {
                           ),
                         ),
                         SizedBox(height: Space.xs),
-                        _DonationLink(),
+                        _ExternalLink(
+                          label: 'حمایت از مُنتَلا',
+                          icon: Icons.favorite_outline,
+                          url: _ExternalLink.donationUrl,
+                          failureMessage: 'افتتاح پیوند حمایت ممکن نشد.',
+                        ),
+                        _ExternalLink(
+                          label: 'حریم خصوصی',
+                          icon: Icons.privacy_tip_outlined,
+                          url: _ExternalLink.privacyUrl,
+                          failureMessage:
+                              'باز کردن صفحهٔ حریم خصوصی ممکن نشد.',
+                        ),
                       ],
                     ),
                   ),
@@ -218,12 +230,27 @@ class _MethodCard extends StatelessWidget {
   }
 }
 
-/// Tappable donation link shown under the version block on the About screen.
-class _DonationLink extends StatelessWidget {
-  const _DonationLink();
+/// Tappable external link shown under the version block on the About screen.
+///
+/// The privacy policy lives on the public site (`web/privacy.html`), so the
+/// same page serves every platform.
+class _ExternalLink extends StatelessWidget {
+  static const String donationUrl = 'https://daramet.com/m0nt';
+  static const String privacyUrl = 'https://tala.m0nt.ir/privacy.html';
 
-  static const String _kDonationUrl = 'https://daramet.com/m0nt';
-  static const String _kOpenFailed = 'افتتاح پیوند حمایت ممکن نشد.';
+  final String label;
+  final IconData icon;
+  final String url;
+
+  /// Shown when the platform cannot open [url] (no browser, blocked launch).
+  final String failureMessage;
+
+  const _ExternalLink({
+    required this.label,
+    required this.icon,
+    required this.url,
+    required this.failureMessage,
+  });
 
   Future<void> _launch(BuildContext context) async {
     // Capture the messenger before the async gap so we never touch a
@@ -231,18 +258,14 @@ class _DonationLink extends StatelessWidget {
     final messenger = ScaffoldMessenger.of(context);
     try {
       final launched = await launchUrl(
-        Uri.parse(_kDonationUrl),
+        Uri.parse(url),
         mode: LaunchMode.externalApplication,
       );
       if (!launched) {
-        messenger.showSnackBar(
-          const SnackBar(content: Text(_kOpenFailed)),
-        );
+        messenger.showSnackBar(SnackBar(content: Text(failureMessage)));
       }
     } catch (_) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text(_kOpenFailed)),
-      );
+      messenger.showSnackBar(SnackBar(content: Text(failureMessage)));
     }
   }
 
@@ -251,8 +274,8 @@ class _DonationLink extends StatelessWidget {
     return Center(
       child: TextButton.icon(
         onPressed: () => _launch(context),
-        icon: const Icon(Icons.favorite_outline, size: 16),
-        label: const Text('حمایت از مُنتَلا'),
+        icon: Icon(icon, size: 16),
+        label: Text(label),
       ),
     );
   }

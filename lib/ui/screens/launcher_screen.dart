@@ -13,6 +13,7 @@ import '../app_scope.dart';
 import '../theme.dart';
 import '../widgets/android_download.dart';
 import '../widgets/common.dart';
+import '../widgets/data_freshness.dart';
 import 'about_screen.dart';
 import 'live_board_screen.dart';
 import 'networth_screen.dart';
@@ -125,6 +126,7 @@ class _LauncherScreenState extends State<LauncherScreen> {
             child: CustomScrollView(
               slivers: [
                 const SliverToBoxAdapter(child: _ToolGrid()),
+                const SliverToBoxAdapter(child: PriceFreshnessLine()),
                 if (_updateNote != null)
                   SliverToBoxAdapter(
                     child: Padding(

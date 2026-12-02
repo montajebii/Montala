@@ -7,9 +7,11 @@ library;
 
 import 'package:flutter/material.dart';
 
+import '../../core/android_distribution.dart';
 import '../../core/util/jalali.dart';
 import '../app_scope.dart';
 import '../theme.dart';
+import '../widgets/android_download.dart';
 import '../widgets/common.dart';
 import 'about_screen.dart';
 import 'live_board_screen.dart';
@@ -28,6 +30,21 @@ class LauncherScreen extends StatefulWidget {
 class _LauncherScreenState extends State<LauncherScreen> {
   bool _updating = false;
   String? _updateNote;
+
+  @override
+  void initState() {
+    super.initState();
+    // On the web, suggest the Android release once. The flag is written before
+    // the dialog opens, so a reload never asks again.
+    if (!canOfferAndroidApp) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final settings = AppScope.of(context).settings;
+      if (settings.androidPromptSeen) return;
+      settings.markAndroidPromptSeen();
+      showAndroidInstallPrompt(context);
+    });
+  }
 
   Future<void> _runUpdate() async {
     final scope = AppScope.of(context);
@@ -131,6 +148,13 @@ class _LauncherScreenState extends State<LauncherScreen> {
                           ),
                         ],
                       ),
+                    ),
+                  ),
+                if (canOfferAndroidApp)
+                  const SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(Space.l, 0, Space.l, 0),
+                      child: AndroidDownloadCard(),
                     ),
                   ),
                 const SliverToBoxAdapter(child: SizedBox(height: Space.xxl)),

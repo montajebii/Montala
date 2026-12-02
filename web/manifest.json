@@ -1,6 +1,8 @@
 {
   "name": "مُنتَلا — Montala",
   "short_name": "مُنتَلا",
+  "id": ".",
+  "scope": ".",
   "start_url": ".",
   "display": "standalone",
   "background_color": "#FCFAF7",

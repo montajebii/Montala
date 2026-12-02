@@ -21,7 +21,7 @@ void _step(String name, String outcome) {
 
 Future<void> main() async {
   try {
-    final store = createIndexedDbDocumentStore();
+    final DocumentStore? store = createIndexedDbDocumentStore();
     if (store == null) {
       _step('factory', 'null');
       return;

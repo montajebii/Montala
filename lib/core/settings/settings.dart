@@ -14,6 +14,7 @@ class Settings extends ChangeNotifier {
   static const _kAutoUpdate = 'auto_update';
   static const _kLastUpdate = 'last_update_iso';
   static const _kAndroidPromptSeen = 'android_prompt_seen';
+  static const _kIosInstallHintSeen = 'ios_install_hint_seen';
 
   late SharedPreferences _prefs;
 
@@ -23,6 +24,7 @@ class Settings extends ChangeNotifier {
   bool _autoUpdate = true;
   DateTime? _lastUpdate;
   bool _androidPromptSeen = false;
+  bool _iosInstallHintSeen = false;
 
   bool get inToman => _inToman;
   PriceBasis get basis => _basis;
@@ -33,6 +35,9 @@ class Settings extends ChangeNotifier {
   /// True once the web build has suggested the Android release, so the
   /// suggestion is never repeated.
   bool get androidPromptSeen => _androidPromptSeen;
+
+  /// True once the iPhone/iPad hint has been dismissed, so it is not repeated.
+  bool get iosInstallHintSeen => _iosInstallHintSeen;
   UnitDisplay get unit => _inToman ? UnitDisplay.toman : UnitDisplay.rial;
 
   /// True when the cached data is older than [maxAge].
@@ -48,6 +53,7 @@ class Settings extends ChangeNotifier {
     _splitAmount = _prefs.getBool(_kSplit) ?? false;
     _autoUpdate = _prefs.getBool(_kAutoUpdate) ?? true;
     _androidPromptSeen = _prefs.getBool(_kAndroidPromptSeen) ?? false;
+    _iosInstallHintSeen = _prefs.getBool(_kIosInstallHintSeen) ?? false;
     final basisName = _prefs.getString(_kBasis);
     _basis = basisName == 'open' ? PriceBasis.open : PriceBasis.close;
     final last = _prefs.getString(_kLastUpdate);
@@ -83,6 +89,13 @@ class Settings extends ChangeNotifier {
     if (_androidPromptSeen) return;
     _androidPromptSeen = true;
     await _prefs.setBool(_kAndroidPromptSeen, true);
+    notifyListeners();
+  }
+
+  Future<void> markIosInstallHintSeen() async {
+    if (_iosInstallHintSeen) return;
+    _iosInstallHintSeen = true;
+    await _prefs.setBool(_kIosInstallHintSeen, true);
     notifyListeners();
   }
 

@@ -16,6 +16,7 @@ import 'core/db/app_db.dart';
 import 'core/db/db_factory_native.dart'
     if (dart.library.js_interop) 'core/db/db_factory_web.dart';
 import 'core/db/importer.dart';
+import 'core/diagnostics.dart';
 import 'core/models.dart';
 import 'core/net/price_sync.dart';
 import 'core/net/updater.dart';
@@ -29,6 +30,10 @@ import 'ui/theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Record uncaught errors so the About screen can hand the user a copyable
+  // report; on the web there is no console to read them from.
+  Diagnostics.install();
 
   // Startup touches the database and the network. If anything throws there, a
   // bare exception would leave the splash screen spinning forever with no

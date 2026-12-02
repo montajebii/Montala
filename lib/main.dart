@@ -24,7 +24,14 @@ import 'core/portfolio/portfolio_store.dart';
 import 'core/settings/settings.dart';
 import 'core/symbols.dart';
 import 'ui/app_scope.dart';
+import 'ui/routes.dart';
+import 'ui/screens/about_screen.dart';
 import 'ui/screens/launcher_screen.dart';
+import 'ui/screens/live_board_screen.dart';
+import 'ui/screens/networth_screen.dart';
+import 'ui/screens/profit_loss_screen.dart';
+import 'ui/screens/settings_screen.dart';
+import 'ui/screens/valuation_screen.dart';
 import 'ui/theme.dart';
 
 Future<void> main() async {
@@ -186,6 +193,19 @@ class _MontalaAppState extends State<MontalaApp> {
               );
             },
             home: const LauncherScreen(),
+            // Named routes so a tool has its own address (`/#/live` on the
+            // web) and can be linked, bookmarked or kept across a reload.
+            routes: {
+              routeProfitLoss: (_) => const ProfitLossScreen(),
+              routeValuation: (_) => const ValuationScreen(),
+              routeLiveBoard: (_) => const LiveBoardScreen(),
+              routeNetWorth: (_) => const NetWorthScreen(),
+              routeSettings: (_) => const SettingsScreen(),
+              routeAbout: (_) => const AboutScreen(),
+            },
+            // A stale or mistyped link opens the toolbox instead of an error.
+            onUnknownRoute: (_) =>
+                MaterialPageRoute(builder: (_) => const LauncherScreen()),
           );
         },
       ),

@@ -10,15 +10,10 @@ import 'package:flutter/material.dart';
 import '../../core/android_distribution.dart';
 import '../../core/util/jalali.dart';
 import '../app_scope.dart';
+import '../routes.dart';
 import '../theme.dart';
 import '../widgets/android_download.dart';
 import '../widgets/common.dart';
-import 'about_screen.dart';
-import 'live_board_screen.dart';
-import 'networth_screen.dart';
-import 'profit_loss_screen.dart';
-import 'settings_screen.dart';
-import 'valuation_screen.dart';
 
 class LauncherScreen extends StatefulWidget {
   const LauncherScreen({super.key});
@@ -103,16 +98,12 @@ class _LauncherScreenState extends State<LauncherScreen> {
                 : const Icon(Icons.refresh, size: 21),
           ),
           IconButton(
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const SettingsScreen()),
-            ),
+            onPressed: () => Navigator.of(context).pushNamed(routeSettings),
             tooltip: 'تنظیمات',
             icon: const Icon(Icons.tune, size: 21),
           ),
           IconButton(
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const AboutScreen()),
-            ),
+            onPressed: () => Navigator.of(context).pushNamed(routeAbout),
             tooltip: 'درباره',
             icon: const Icon(Icons.info_outline, size: 21),
           ),
@@ -171,13 +162,15 @@ class _LauncherScreenState extends State<LauncherScreen> {
 class _ToolEntry {
   final IconData icon;
   final String label;
-  final WidgetBuilder builder;
+
+  /// Named route of the tool; on the web this is also its shareable address.
+  final String route;
 
   /// Mirror the icon around the vertical axis (points up-left instead of
   /// up-right — reads naturally in RTL).
   final bool flipX;
 
-  const _ToolEntry(this.icon, this.label, this.builder, {this.flipX = false});
+  const _ToolEntry(this.icon, this.label, this.route, {this.flipX = false});
 }
 
 /// The tools — each one line, so the toolbox grows by appending here.
@@ -185,33 +178,25 @@ const List<_ToolEntry> _tools = [
   _ToolEntry(
     Icons.trending_up,
     'سود و زیان فرضی',
-    _buildProfitLoss,
+    routeProfitLoss,
     flipX: true,
   ),
   _ToolEntry(
     Icons.account_balance_wallet_outlined,
     'ارزش سبد در یک تاریخ',
-    _buildValuation,
+    routeValuation,
   ),
   _ToolEntry(
     Icons.monitor_heart,
     'تابلو زنده',
-    _buildLiveBoard,
+    routeLiveBoard,
   ),
   _ToolEntry(
     Icons.savings_outlined,
     'ارزش دارایی من',
-    _buildNetWorth,
+    routeNetWorth,
   ),
 ];
-
-Widget _buildProfitLoss(BuildContext context) => const ProfitLossScreen();
-
-Widget _buildValuation(BuildContext context) => const ValuationScreen();
-
-Widget _buildLiveBoard(BuildContext context) => const LiveBoardScreen();
-
-Widget _buildNetWorth(BuildContext context) => const NetWorthScreen();
 
 class _ToolGrid extends StatelessWidget {
   const _ToolGrid();
@@ -229,7 +214,7 @@ class _ToolGrid extends StatelessWidget {
             _ToolTile(
               icon: tool.icon,
               label: tool.label,
-              builder: tool.builder,
+              route: tool.route,
               flipX: tool.flipX,
             ),
         ],
@@ -241,13 +226,13 @@ class _ToolGrid extends StatelessWidget {
 class _ToolTile extends StatelessWidget {
   final IconData icon;
   final String label;
-  final WidgetBuilder builder;
+  final String route;
   final bool flipX;
 
   const _ToolTile({
     required this.icon,
     required this.label,
-    required this.builder,
+    required this.route,
     this.flipX = false,
   });
 
@@ -256,9 +241,7 @@ class _ToolTile extends StatelessWidget {
     final theme = Theme.of(context);
     return InkWell(
       borderRadius: BorderRadius.circular(Radii.lg),
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute(builder: builder),
-      ),
+      onTap: () => Navigator.of(context).pushNamed(route),
       child: Container(
         width: 152,
         height: 164,

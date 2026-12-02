@@ -9,6 +9,22 @@
   "theme_color": "#0F766E",
   "description": "محاسبه سود و زیان فرضی دارایی‌ها بر پایه تاریخ",
   "orientation": "portrait-primary",
+  "screenshots": [
+    {
+      "src": "screenshots/launcher.png",
+      "sizes": "1080x1920",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "جعبه‌ابزار: چهار ابزار در یک صفحه"
+    },
+    {
+      "src": "screenshots/live-board.png",
+      "sizes": "1080x1920",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "تابلو زنده قیمت‌ها"
+    }
+  ],
   "prefer_related_applications": false,
   "lang": "fa",
   "dir": "rtl",

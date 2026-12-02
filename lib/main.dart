@@ -22,12 +22,14 @@ import 'core/net/updater.dart';
 import 'core/portfolio/portfolio_snapshot.dart';
 import 'core/portfolio/portfolio_store.dart';
 import 'core/settings/settings.dart';
+import 'core/startup_timing.dart';
 import 'core/symbols.dart';
 import 'ui/app_scope.dart';
 import 'ui/screens/launcher_screen.dart';
 import 'ui/theme.dart';
 
 Future<void> main() async {
+  StartupTiming.mark('main');
   WidgetsFlutterBinding.ensureInitialized();
 
   // Startup touches the database and the network. If anything throws there, a
@@ -52,21 +54,34 @@ Future<void> _bootstrap() async {
 
   final settings = Settings();
   await settings.load();
+  StartupTiming.mark('settings');
 
-  await Importer.importAllIfNeeded();
-
+  // The archive is read behind the first frame, not in front of it: the seed
+  // import parses ~1.4 MB of bundled CSV and the eight series are then read
+  // back, which used to be the entire cost of showing the launcher. The
+  // launcher now paints immediately and keeps its tool tiles disabled until
+  // this future completes (`Calculator.archiveReady`).
   final history = <String, List<PriceRow>>{};
-  for (final symbol in kSymbols) {
-    history[symbol.id] = await AppDb.pricesForSymbol(symbol.id);
+  final calculator = Calculator(history);
+
+  Future<void> loadArchive() async {
+    await Importer.importAllIfNeeded();
+    for (final symbol in kSymbols) {
+      history[symbol.id] = await AppDb.pricesForSymbol(symbol.id);
+    }
+    StartupTiming.mark('archive');
   }
 
-  final calculator = Calculator(history);
+  final archive = loadArchive();
 
   /// Fetches every symbol, reloads the in-memory archive, tells the tools
   /// that the prices changed, and appends/refreshes the value snapshot.
   /// Returns the per-symbol results so the launch sync can distinguish
   /// success from a fully failed run.
   Future<List<SymbolUpdateResult>> updatePrices() async {
+    // The first read must not race the seed import: the updater upserts into
+    // the same tables the import is filling.
+    await archive;
     final updater = Updater();
     final results = await updater.updateAll();
     if (results.any((r) => r.ok)) {
@@ -106,6 +121,7 @@ Future<void> _bootstrap() async {
     MontalaApp(
       settings: settings,
       calculator: calculator,
+      archive: archive,
       refreshData: refresh,
       backgroundUpdate: updatePrices,
     ),
@@ -117,6 +133,12 @@ class MontalaApp extends StatefulWidget {
   final Calculator calculator;
   final Future<void> Function() refreshData;
 
+  /// The price archive load that is still running behind the first frame. When
+  /// it completes the tool tiles become usable; when it fails the app shows the
+  /// startup failure screen. Null means the archive is already in
+  /// [calculator] (tests build it that way).
+  final Future<void>? archive;
+
   /// Runs once, after the first frame, when [Settings.autoUpdate] is on.
   final Future<List<SymbolUpdateResult>> Function()? backgroundUpdate;
 
@@ -125,6 +147,7 @@ class MontalaApp extends StatefulWidget {
     required this.settings,
     required this.calculator,
     required this.refreshData,
+    this.archive,
     this.backgroundUpdate,
   });
 
@@ -134,10 +157,15 @@ class MontalaApp extends StatefulWidget {
 
 class _MontalaAppState extends State<MontalaApp> {
   PriceSyncController? _sync;
+  Object? _startupError;
 
   @override
   void initState() {
     super.initState();
+    _watchArchive();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      StartupTiming.mark('first-frame');
+    });
     final run = widget.backgroundUpdate;
     if (!widget.settings.autoUpdate || run == null) return;
     final sync = PriceSyncController(run: run);
@@ -150,6 +178,24 @@ class _MontalaAppState extends State<MontalaApp> {
     });
   }
 
+  /// The launcher is already on screen: let the tools open when the archive
+  /// arrives, or show the failure screen when it cannot be read at all.
+  void _watchArchive() {
+    final archive = widget.archive;
+    if (archive == null) {
+      widget.calculator.markArchiveLoaded();
+      return;
+    }
+    archive.then(
+      (_) => widget.calculator.markArchiveLoaded(),
+      onError: (Object error, StackTrace stack) {
+        debugPrint('startup: reading the price archive failed: $error\n$stack');
+        if (!mounted) return;
+        setState(() => _startupError = error);
+      },
+    );
+  }
+
   @override
   void dispose() {
     _sync?.dispose();
@@ -158,6 +204,8 @@ class _MontalaAppState extends State<MontalaApp> {
 
   @override
   Widget build(BuildContext context) {
+    final failure = _startupError;
+    if (failure != null) return StartupFailureApp(error: failure);
     return AppScope(
       settings: widget.settings,
       calculator: widget.calculator,
@@ -259,7 +307,7 @@ class StartupFailureApp extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Icon(Icons.error_outline,
-                         size: 34, color: MontalaColors.loss),
+                        size: 34, color: MontalaColors.loss),
                     const SizedBox(height: Space.m),
                     const Text(
                       'راه‌اندازی برنامه ناموفق بود',

@@ -20,6 +20,9 @@ dependencies:
   html: ^0.15.7
   file_picker: ^13.3.3
   url_launcher: ^6.3.2
+  # Browser APIs for the web build: IndexedDB in
+  # lib/core/portfolio/portfolio_idb_web.dart.
+  web: ^1.1.0
 
 dependency_overrides:
   # Pin the Android implementations that use platform channels. The newer

@@ -2,9 +2,11 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/app_version.dart';
+import '../../core/diagnostics.dart';
 import '../theme.dart';
 
 class AboutScreen extends StatelessWidget {
@@ -108,6 +110,8 @@ class AboutScreen extends StatelessWidget {
                   ],
                 ),
                 SizedBox(height: Space.l),
+                _DiagnosticsCard(),
+                SizedBox(height: Space.l),
                 Card(
                   child: Padding(
                     padding: EdgeInsets.all(Space.l),
@@ -150,6 +154,105 @@ class AboutScreen extends StatelessWidget {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Recent uncaught errors, with a copy button.
+///
+/// Everything stays on the device: this is a report the user chooses to copy,
+/// not telemetry.
+class _DiagnosticsCard extends StatefulWidget {
+  const _DiagnosticsCard();
+
+  @override
+  State<_DiagnosticsCard> createState() => _DiagnosticsCardState();
+}
+
+class _DiagnosticsCardState extends State<_DiagnosticsCard> {
+  int _revision = 0;
+
+  Future<void> _copy() async {
+    final messenger = ScaffoldMessenger.of(context);
+    await Clipboard.setData(ClipboardData(text: Diagnostics.report()));
+    messenger.showSnackBar(
+      const SnackBar(content: Text('گزارش خطا کپی شد.')),
+    );
+  }
+
+  void _clear() {
+    Diagnostics.clear();
+    setState(() => _revision++);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Re-read the ring on every rebuild; it is tiny by construction.
+    final entries = Diagnostics.entries;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(Space.l),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'گزارش خطا',
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+                height: 1.4,
+              ),
+            ),
+            const SizedBox(height: Space.s),
+            Text(
+              entries.isEmpty
+                  ? 'خطای ثبت‌شده‌ای وجود ندارد.'
+                  : '${entries.length} خطای اخیر ثبت شده است. اگر برنامه رفتار '
+                      'نادرستی نشان داد، این گزارش را کپی کنید و برای بررسی '
+                      'بفرستید. هیچ چیزی خودکار ارسال نمی‌شود.',
+              style: const TextStyle(
+                fontSize: 11.5,
+                height: 1.85,
+                color: MontalaColors.ink,
+              ),
+            ),
+            if (entries.isNotEmpty) ...[
+              const SizedBox(height: Space.s),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(Space.s),
+                decoration: BoxDecoration(
+                  color: MontalaColors.surfaceWarm,
+                  borderRadius: BorderRadius.circular(Radii.sm),
+                ),
+                child: Text(
+                  entries.last,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  textDirection: TextDirection.ltr,
+                  textAlign: TextAlign.left,
+                  style: const TextStyle(fontSize: 10.5, height: 1.6),
+                ),
+              ),
+              const SizedBox(height: Space.s),
+              Row(
+                children: [
+                  TextButton.icon(
+                    onPressed: _copy,
+                    icon: const Icon(Icons.copy_all_outlined, size: 16),
+                    label: const Text('کپی گزارش'),
+                  ),
+                  const SizedBox(width: Space.s),
+                  TextButton(
+                    onPressed: _clear,
+                    child: const Text('پاک کردن'),
+                  ),
+                ],
+              ),
+            ],
+          ],
         ),
       ),
     );

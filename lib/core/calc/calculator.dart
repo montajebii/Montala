@@ -30,6 +30,7 @@ class CalcInput {
   final DateTime buyDate;
   final DateTime sellDate;
   final PriceBasis basis;
+
   /// When false, each symbol gets the whole amount independently (so the
   /// numbers are comparable side by side). When true the amount is split
   /// equally across all symbols (a real portfolio).
@@ -66,6 +67,20 @@ class Calculator extends ChangeNotifier {
   final Map<String, List<PriceRow>> _history;
 
   Calculator(this._history);
+
+  bool _archiveReady = false;
+
+  /// True once the bundled price archive has been read. The launcher keeps its
+  /// tool tiles disabled until then, so a tool can never open against an empty
+  /// history and show an empty answer.
+  bool get archiveReady => _archiveReady;
+
+  /// Called by the launch path when the archive is loaded.
+  void markArchiveLoaded() {
+    if (_archiveReady) return;
+    _archiveReady = true;
+    notifyListeners();
+  }
 
   /// The full price archive backing this calculator — shared with tools that
   /// value portfolios (ارزش دارایی من) without re-reading the database.

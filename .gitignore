@@ -6,6 +6,7 @@ build/
 .packages
 android/local.properties
 android/.gradle/
+android/.kotlin/
 android/key.properties
 linux/flutter/ephemeral/
 windows/flutter/ephemeral/

@@ -1,0 +1,14 @@
+{
+  "id": "ir.m0nt.montala",
+  "version": "1.4.0",
+  "vendor": "M0nt",
+  "type": "web",
+  "main": "index.html",
+  "title": "مُنتَلا",
+  "icon": "icon.png",
+  "largeIcon": "largeIcon.png",
+  "resolution": "1920x1080",
+  "bgColor": "#FCFAF7",
+  "handleRelaunch": true,
+  "disableBackHistoryAPI": true
+}

@@ -1,5 +1,7 @@
 package ir.m0nt.montala
 
+import android.content.pm.PackageManager
+import android.content.res.Configuration
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -31,5 +33,24 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+        // Answers the Dart side's TV detection (lib/ui/tv/tv_detect_io.dart):
+        // leanback launcher or a television UI mode means a 10-foot screen.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, TV_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                if (call.method == "isTv") {
+                    val uiMode = resources.configuration.uiMode and
+                        Configuration.UI_MODE_TYPE_MASK
+                    result.success(
+                        packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) ||
+                            uiMode == Configuration.UI_MODE_TYPE_TELEVISION
+                    )
+                } else {
+                    result.notImplemented()
+                }
+            }
+    }
+
+    companion object {
+        private const val TV_CHANNEL = "ir.m0nt.montala/tv"
     }
 }

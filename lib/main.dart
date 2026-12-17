@@ -37,6 +37,8 @@ import 'ui/screens/profit_loss_screen.dart';
 import 'ui/screens/settings_screen.dart';
 import 'ui/screens/valuation_screen.dart';
 import 'ui/theme.dart';
+import 'ui/tv/tv_detect.dart';
+import 'ui/tv/tv_mode.dart';
 
 Future<void> main() async {
   StartupTiming.mark('main');
@@ -146,6 +148,21 @@ Future<void> _bootstrap() async {
 
   final archive = loadArchive();
 
+  // TV detection is a platform question (leanback on Android, user agent or
+  // `?tv=1` in a TV browser). It must never delay the first frame: a broken
+  // detector just means normal mode.
+  var platformLooksLikeTv = false;
+  try {
+    platformLooksLikeTv =
+        await detectTvPlatform().timeout(const Duration(seconds: 2));
+  } catch (error) {
+    debugPrint('TV detection failed (using normal mode): $error');
+  }
+  final tvMode = TvModeController(
+    settings: settings,
+    platformLooksLikeTv: platformLooksLikeTv,
+  )..resolve();
+
   /// Fetches every symbol, reloads the in-memory archive, tells the tools
   /// that the prices changed, and appends/refreshes the value snapshot.
   /// Returns the per-symbol results so the launch sync can distinguish
@@ -195,6 +212,7 @@ Future<void> _bootstrap() async {
       archive: archive,
       refreshData: refresh,
       backgroundUpdate: updatePrices,
+      tvMode: tvMode,
     ),
   );
 }
@@ -213,6 +231,10 @@ class MontalaApp extends StatefulWidget {
   /// Runs once, after the first frame, when [Settings.autoUpdate] is on.
   final Future<List<SymbolUpdateResult>> Function()? backgroundUpdate;
 
+  /// TV mode state shared with the whole app. When omitted (tests), a
+  /// controller with normal mode is created.
+  final TvModeController? tvMode;
+
   const MontalaApp({
     super.key,
     required this.settings,
@@ -220,6 +242,7 @@ class MontalaApp extends StatefulWidget {
     required this.refreshData,
     this.archive,
     this.backgroundUpdate,
+    this.tvMode,
   });
 
   @override
@@ -229,6 +252,10 @@ class MontalaApp extends StatefulWidget {
 class _MontalaAppState extends State<MontalaApp> {
   PriceSyncController? _sync;
   Object? _startupError;
+  final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
+  late final TvModeController _tvMode = widget.tvMode ??
+      (TvModeController(settings: widget.settings, platformLooksLikeTv: false)
+        ..resolve());
 
   @override
   void initState() {
@@ -288,6 +315,7 @@ class _MontalaAppState extends State<MontalaApp> {
             title: 'مُنتَلا',
             debugShowCheckedModeBanner: false,
             theme: buildTheme(),
+            navigatorKey: _navigatorKey,
             locale: const Locale('fa', 'IR'),
             supportedLocales: const [Locale('fa', 'IR')],
             localizationsDelegates: const [
@@ -298,9 +326,13 @@ class _MontalaAppState extends State<MontalaApp> {
             builder: (context, child) {
               return Directionality(
                 textDirection: TextDirection.rtl,
-                child: _SyncShell(
-                  sync: _sync,
-                  child: child ?? const SizedBox.shrink(),
+                child: TvModeShell(
+                  controller: _tvMode,
+                  navigatorKey: _navigatorKey,
+                  child: _SyncShell(
+                    sync: _sync,
+                    child: child ?? const SizedBox.shrink(),
+                  ),
                 ),
               );
             },

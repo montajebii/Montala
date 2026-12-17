@@ -12,6 +12,7 @@ import '../../core/util/jalali.dart';
 import '../app_scope.dart';
 import '../routes.dart';
 import '../theme.dart';
+import '../tv/tv_mode.dart';
 import '../widgets/android_download.dart';
 import '../widgets/ios_install_hint.dart';
 import '../widgets/common.dart';
@@ -37,7 +38,9 @@ class _LauncherScreenState extends State<LauncherScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final settings = AppScope.of(context).settings;
-      if (settings.androidPromptSeen) return;
+      // On a TV the Android app offer is noise (and its modal would trap the
+      // remote focus), so it is skipped there.
+      if (settings.androidPromptSeen || TvScope.enabledOf(context)) return;
       settings.markAndroidPromptSeen();
       showAndroidInstallPrompt(context);
     });
@@ -163,7 +166,7 @@ class _LauncherScreenState extends State<LauncherScreen> {
                           child: IosInstallHintCard(),
                         ),
                       ),
-                    if (canOfferAndroidApp)
+                    if (canOfferAndroidApp && !TvScope.enabledOf(context))
                       const SliverToBoxAdapter(
                         child: Padding(
                           padding: EdgeInsets.fromLTRB(Space.l, 0, Space.l, 0),
@@ -263,33 +266,42 @@ class _ToolGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tv = TvScope.enabledOf(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(Space.l, Space.xl, Space.l, Space.m),
-      child: Wrap(
-        alignment: WrapAlignment.center,
-        spacing: Space.m,
-        runSpacing: Space.m,
-        children: [
-          for (final tool in _tools)
-            _ToolTile(
-              icon: tool.icon,
-              label: tool.label,
-              route: tool.route,
-              flipX: tool.flipX,
-              enabled: enabled,
-            ),
-        ],
+      child: FocusTraversalGroup(
+        child: Wrap(
+          alignment: WrapAlignment.center,
+          spacing: tv ? Space.xl : Space.m,
+          runSpacing: tv ? Space.xl : Space.m,
+          children: [
+            for (final (index, tool) in _tools.indexed)
+              _ToolTile(
+                icon: tool.icon,
+                label: tool.label,
+                route: tool.route,
+                flipX: tool.flipX,
+                enabled: enabled,
+                tv: tv,
+                // In TV mode the remote must land somewhere: the first tile
+                // takes focus so Enter does something immediately.
+                autofocus: tv && index == 0 && enabled,
+              ),
+          ],
+        ),
       ),
     );
   }
 }
 
-class _ToolTile extends StatelessWidget {
+class _ToolTile extends StatefulWidget {
   final IconData icon;
   final String label;
   final String route;
   final bool flipX;
   final bool enabled;
+  final bool tv;
+  final bool autofocus;
 
   const _ToolTile({
     required this.icon,
@@ -297,46 +309,100 @@ class _ToolTile extends StatelessWidget {
     required this.route,
     this.flipX = false,
     this.enabled = true,
+    this.tv = false,
+    this.autofocus = false,
   });
+
+  @override
+  State<_ToolTile> createState() => _ToolTileState();
+}
+
+class _ToolTileState extends State<_ToolTile> {
+  bool _focused = false;
+  final FocusNode _node = FocusNode();
+
+  @override
+  void didUpdateWidget(_ToolTile old) {
+    super.didUpdateWidget(old);
+    // The archive loads behind the first frame, so `autofocus` usually turns
+    // true only after this tile is attached. Flutter applies autofocus once,
+    // at attach time, so the late flip is handled here: on a TV the first
+    // tile must own the D-pad, not the app bar.
+    if (widget.autofocus && !old.autofocus) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _node.requestFocus();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _node.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final iconBox = widget.tv ? 84.0 : 62.0;
     return Opacity(
-      opacity: enabled ? 1 : 0.5,
+      opacity: widget.enabled ? 1 : 0.5,
       child: InkWell(
+        focusNode: _node,
+        autofocus: widget.autofocus,
         borderRadius: BorderRadius.circular(Radii.lg),
-        onTap: enabled ? () => Navigator.of(context).pushNamed(route) : null,
-        child: Container(
-          width: 152,
-          height: 164,
-          padding: const EdgeInsets.all(Space.m),
+        focusColor: Colors.transparent,
+        onFocusChange: (focused) => setState(() => _focused = focused),
+        onTap: widget.enabled
+            ? () => Navigator.of(context).pushNamed(widget.route)
+            : null,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          width: widget.tv ? 230 : 152,
+          height: widget.tv ? 210 : 164,
+          padding: EdgeInsets.all(widget.tv ? Space.l : Space.m),
           decoration: BoxDecoration(
-            color: MontalaColors.surfaceCard,
+            color: _focused ? MontalaColors.goldSoft : MontalaColors.surfaceCard,
             borderRadius: BorderRadius.circular(Radii.lg),
-            border: Border.all(color: MontalaColors.outline),
+            border: Border.all(
+              color: _focused ? MontalaColors.gold : MontalaColors.outline,
+            ),
+            // A glow instead of a thicker border: the ring must not steal
+            // layout space from the label inside the fixed-size tile.
+            boxShadow: _focused
+                ? [
+                    BoxShadow(
+                      color: MontalaColors.gold.withValues(alpha: 0.45),
+                      blurRadius: 0,
+                      spreadRadius: 2.5,
+                    ),
+                  ]
+                : null,
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Container(
-                width: 62,
-                height: 62,
+                width: iconBox,
+                height: iconBox,
                 decoration: BoxDecoration(
                   color: MontalaColors.goldSoft,
                   borderRadius: BorderRadius.circular(Radii.lg),
                 ),
                 alignment: Alignment.center,
-                child: flipX
+                child: widget.flipX
                     ? Transform.flip(
                         flipX: true,
-                        child: Icon(icon, size: 30, color: MontalaColors.gold),
+                        child: Icon(widget.icon,
+                            size: widget.tv ? 40 : 30,
+                            color: MontalaColors.gold),
                       )
-                    : Icon(icon, size: 30, color: MontalaColors.gold),
+                    : Icon(widget.icon,
+                        size: widget.tv ? 40 : 30, color: MontalaColors.gold),
               ),
-              const SizedBox(height: Space.m),
+              SizedBox(height: widget.tv ? Space.l : Space.m),
               Text(
-                label,
+                widget.label,
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodyMedium?.copyWith(
                   fontWeight: FontWeight.w600,

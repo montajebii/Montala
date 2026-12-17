@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Tizen (Samsung TV) web application manifest for Montala.
+
+  Packaging: copy this file and icon.png into the root of the Flutter web
+  build, then run `tizen package -t wgt -s <profile>`. Exact commands:
+  docs/TV.md#tizen-samsung.
+-->
+<widget xmlns="http://www.w3.org/ns/widgets"
+        xmlns:tizen="http://tizen.org/ns/widgets"
+        id="http://m0nt.ir/montala"
+        version="1.4.0"
+        viewmodes="maximized">
+    <access origin="*" subdomains="true"/>
+    <content src="index.html"/>
+    <feature name="http://tizen.org/feature/screen.size.all"/>
+    <icon src="icon.png"/>
+    <name>مُنتَلا</name>
+
+    <!-- Package/app ids are alphanumeric: the app is package.id -->
+    <tizen:application id="MontalaTV.Montala"
+                       package="MontalaTV"
+                       required_version="2.4"/>
+    <tizen:profile name="tv-samsung"/>
+    <tizen:privilege name="http://tizen.org/privilege/internet"/>
+    <!-- A TV has no pointer: deliver remote key events to the web app. -->
+    <tizen:setting screen-orientation="landscape"
+                   context-menu="disable"
+                   background-support="disable"
+                   encryption="disable"
+                   install-location="auto"
+                   hwkey-event="enable"/>
+</widget>

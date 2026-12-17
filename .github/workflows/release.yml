@@ -69,6 +69,10 @@ jobs:
   android:
     needs: verify
     runs-on: ubuntu-latest
+    env:
+      # The flutter-io.cn mirror is unreliable from GitHub runners (522s);
+      # the official engine repository is reachable there.
+      FLUTTER_ENGINE_MAVEN: https://storage.googleapis.com/download.flutter.io
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4

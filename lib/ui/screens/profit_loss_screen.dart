@@ -10,6 +10,7 @@ import '../../core/calc/calculator.dart';
 import '../../core/models.dart';
 import '../../core/util/format.dart';
 import '../../core/util/jalali_picker.dart';
+import '../../core/widgets/android_widgets.dart';
 import '../app_scope.dart';
 import '../theme.dart';
 import '../widgets/amount_field.dart';
@@ -34,6 +35,21 @@ class _ProfitLossScreenState extends State<ProfitLossScreen> {
   void initState() {
     super.initState();
     _amountController.text = toPersianDigits(groupThousands(100000000));
+    _restoreLastAmount();
+  }
+
+  /// Prefills the amount the «محاسبهٔ سریع» widget shows, if one exists and
+  /// the user has not typed anything yet.
+  Future<void> _restoreLastAmount() async {
+    final rial = await AndroidWidgets.lastQuickAmountRial();
+    if (rial == null || !mounted) return;
+    if (_amountController.text != toPersianDigits(groupThousands(100000000))) {
+      return;
+    }
+    final inToman = AppScope.of(context).settings.inToman;
+    _amountController.text = toPersianDigits(
+      groupThousands(inToman ? rial ~/ 10 : rial),
+    );
   }
 
   @override
@@ -110,6 +126,11 @@ class _ProfitLossScreenState extends State<ProfitLossScreen> {
       _result = result;
       _calculating = false;
     });
+    // The «محاسبهٔ سریع» home-screen widget replays the last amount.
+    await AndroidWidgets.publishQuickAmount(
+      amountRial: _amountRial,
+      inToman: settings.inToman,
+    );
   }
 
   void _snack(String message) {

@@ -2,4 +2,14 @@
 <resources>
     <!-- Brand teal behind the adaptive launcher icon; matches the logo backdrop. -->
     <color name="ic_launcher_background">#0F766E</color>
+
+    <!-- Home-screen widgets: the same tokens as lib/ui/theme.dart. -->
+    <color name="widget_surface">#FCFAF7</color>
+    <color name="widget_outline">#E5DFD6</color>
+    <color name="widget_brand">#0F766E</color>
+    <color name="widget_gold">#C08A2E</color>
+    <color name="widget_gain">#1B7F5A</color>
+    <color name="widget_loss">#B3261E</color>
+    <color name="widget_ink">#1E2321</color>
+    <color name="widget_ink_muted">#6B7370</color>
 </resources>

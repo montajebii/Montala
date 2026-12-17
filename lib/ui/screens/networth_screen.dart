@@ -28,6 +28,7 @@ import '../../core/symbols.dart';
 import '../../core/util/format.dart';
 import '../../core/util/jalali.dart';
 import '../../core/util/jalali_picker.dart';
+import '../../core/widgets/android_widgets.dart';
 import '../app_scope.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -90,6 +91,19 @@ class _NetWorthScreenState extends State<NetWorthScreen>
       _snapshots = snapshots;
       _loading = false;
     });
+    await _publishWidgets();
+  }
+
+  /// Keeps the «ارزش دارایی من» home-screen widget in step with the ledger.
+  Future<void> _publishWidgets() async {
+    if (!mounted) return;
+    final scope = AppScope.of(context);
+    await AndroidWidgets.publishPortfolio(
+      txs: _txs,
+      history: _history,
+      basis: scope.settings.basis,
+      inToman: scope.settings.inToman,
+    );
   }
 
   PriceBasis get _basis => AppScope.of(context).settings.basis;

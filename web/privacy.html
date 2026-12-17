@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="مُنتَلا — سیاست حریم خصوصی: چه داده‌ای ذخیره می‌شود و چه داده‌ای نمی‌شود.">
+  <meta name="theme-color" content="#0F766E">
+  <title>حریم خصوصی — مُنتَلا</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon.png">
+  <style>
+    html, body {
+      margin: 0;
+      background: #FCFAF7;
+      color: #1E2321;
+      font-family: "Vazirmatn", Tahoma, sans-serif;
+    }
+    main {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 44px 22px 72px;
+      line-height: 2;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 30px;
+    }
+    .brand img { width: 46px; height: 46px; border-radius: 13px; }
+    .brand .name { font-size: 19px; font-weight: 700; }
+    .brand .tag { font-size: 11px; letter-spacing: 2px; color: #0F766E; }
+    h1 { font-size: 24px; margin: 0 0 6px; }
+    .lead { font-size: 13px; color: #6B7370; margin: 0 0 30px; }
+    h2 { font-size: 15.5px; margin: 30px 0 8px; }
+    p, li { font-size: 13px; }
+    p { margin: 0 0 12px; }
+    ul { margin: 0 0 12px; padding-inline-start: 20px; }
+    li { margin-bottom: 6px; }
+    .card {
+      background: #fff;
+      border: 1px solid #E7E1D8;
+      border-radius: 16px;
+      padding: 18px 20px;
+      margin-bottom: 18px;
+    }
+    .card h2 { margin-top: 0; }
+    code {
+      font-family: monospace;
+      font-size: 11.5px;
+      background: #F1ECE3;
+      border-radius: 5px;
+      padding: 1px 5px;
+      direction: ltr;
+      display: inline-block;
+    }
+    a { color: #0F766E; }
+    .back {
+      display: inline-block;
+      margin-top: 26px;
+      padding: 9px 18px;
+      border-radius: 11px;
+      background: #0F766E;
+      color: #fff;
+      text-decoration: none;
+      font-size: 13px;
+    }
+    footer {
+      margin-top: 34px;
+      font-size: 11.5px;
+      color: #6B7370;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="brand">
+      <img src="icons/Icon-192.png" alt="">
+      <div>
+        <div class="name">مُنتَلا</div>
+        <div class="tag">MONTALA</div>
+      </div>
+    </div>
+
+    <h1>حریم خصوصی</h1>
+    <p class="lead">آخرین به‌روزرسانی: آذر ۱۴۰۵</p>
+
+    <div class="card">
+      <h2>خلاصه</h2>
+      <p>
+        مُنتَلا حساب کاربری ندارد، شما را دنبال نمی‌کند و داده‌ای دربارهٔ شما
+        نمی‌فروشد. آنچه وارد می‌کنید روی همان دستگاهی می‌ماند که از آن
+        استفاده می‌کنید.
+      </p>
+    </div>
+
+    <h2>چه چیزی روی دستگاه شما ذخیره می‌شود</h2>
+    <ul>
+      <li>
+        تراکنش‌های «ارزش دارایی من» و تاریخچهٔ ارزش سبد: در پایگاه‌دادهٔ محلی
+        برنامه (روی اندروید/ویندوز/لینوکس) یا در حافظهٔ محلی مرورگر (در نسخهٔ
+        وب). این داده‌ها به هیچ سروری فرستاده نمی‌شوند.
+      </li>
+      <li>
+        تنظیمات: واحد پول (ریال/تومان)، مبنای قیمت، و شمارنده‌های ساده‌ای مثل
+        «پیشنهاد نصب اندروید یک‌بار نمایش داده شد».
+      </li>
+      <li>
+        تاریخچهٔ قیمت‌ها: نسخهٔ باندل‌شدهٔ داده‌ها در برنامه ذخیره می‌شود تا
+        برنامه بدون اینترنت هم کار کند.
+      </li>
+    </ul>
+    <p>
+      پاک کردن داده‌های برنامه (یا داده‌های سایت در مرورگر) این اطلاعات را
+      حذف می‌کند. برای نگه‌داشتن آن‌ها از خروجی CSV در «ارزش دارایی من»
+      استفاده کنید.
+    </p>
+
+    <h2>چه چیزی از دستگاه شما خارج می‌شود</h2>
+    <ul>
+      <li>
+        درخواست تاریخچهٔ قیمت به <code>api.tgju.org</code> هنگامی که دکمهٔ
+        به‌روزرسانی را می‌زنید یا به‌روزرسانی خودکار فعال است.
+      </li>
+      <li>
+        در «تابلو زنده»، درخواست قیمت لحظه‌ای به <code>tgju.org</code> (و در
+        نسخه‌های بومی برنامه به <code>estjt.ir</code>). این درخواست‌ها شامل
+        هیچ شناسهٔ کاربری یا داده‌ای از سبد شما نیستند.
+      </li>
+    </ul>
+    <p>
+      این درخواست‌ها مثل هر بازدید دیگری در دسترس همان سایت‌ها هستند (آدرس
+      اینترنت شما، نوع مرورگر). مُنتَلا چیزی به آن‌ها اضافه نمی‌کند.
+    </p>
+
+    <h2>چیزهایی که وجود ندارند</h2>
+    <ul>
+      <li>حساب کاربری، ورود، یا همگام‌سازی ابری.</li>
+      <li>ابزار تحلیل رفتار، تبلیغات، یا ردیاب شخص ثالث.</li>
+      <li>گزارش خودکار خطاها به سروری بیرون از دستگاه شما.</li>
+    </ul>
+
+    <h2>تغییرات</h2>
+    <p>
+      اگر روزی چیزی در این صفحه تغییر کند (مثلاً همگام‌سازی اختیاری اضافه شود)،
+      همین صفحه به‌روز می‌شود و تاریخ بالای آن عوض می‌شود.
+    </p>
+
+    <h2>تماس</h2>
+    <p>
+      پرسش یا گزارش دربارهٔ داده‌ها را می‌توانید در صفحهٔ
+      <a href="https://github.com/montajebii/Montala/issues">مسائل پروژه</a>
+      مطرح کنید.
+    </p>
+
+    <a class="back" href="./">بازگشت به مُنتَلا</a>
+
+    <footer>مُنتَلا — جعبه‌ابزار دارایی‌های ایرانی · tala.m0nt.ir</footer>
+  </main>
+</body>
+</html>

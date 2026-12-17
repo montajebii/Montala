@@ -18,6 +18,18 @@ Release rules (see `docs/RELEASING.md`):
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-17
+
+### Added
+
+- نسخه خط فرمان (`bin/montala.dart`): دستورهای `what-if`، `portfolio`،
+  `prices`، `assets`، `update` و `api` با خروجی فارسی یا JSON، تاریخ شمسی و
+  همان موتورهای محاسبه برنامه (بدون تکرار فرمول‌ها).
+- API JSON ایستا در `/api/v1/` روی نسخه وب: `prices.json`، `assets.json`،
+  `version.json` و `history/<id>.json` که در زمان ساخت از همان داده
+  باندل‌شده ساخته می‌شوند؛ مناسب برای `curl` و اسکریپت‌ها
+  (docs/CLI.md و docs/API.md).
+
 ## [1.4.0] - 2026-12-17
 
 ### Added
@@ -336,7 +348,8 @@ Release rules (see `docs/RELEASING.md`):
 - Flutter application for Android, Windows, Linux and the web (RTL,
   Vazirmatn).
 
-[Unreleased]: https://github.com/montajebii/Montala/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/montajebii/Montala/compare/v1.5.0...HEAD
+[1.5.0]: https://github.com/montajebii/Montala/compare/v1.3.1...v1.5.0
 [1.4.0]: https://github.com/montajebii/Montala/compare/v1.3.1...v1.4.0
 [1.3.1]: https://github.com/montajebii/Montala/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/montajebii/Montala/compare/v1.2.2...v1.3.0

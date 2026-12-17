@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/services.dart' show rootBundle;
 
+import '../data/price_csv.dart';
 import '../models.dart';
 import '../symbols.dart';
 import 'app_db.dart';
@@ -57,28 +58,5 @@ class Importer {
 
   /// Parses the project's CSV format:
   /// Date,Persian_Date,Open,Low,High,Close with dates as YYYY/MM/DD.
-  static List<PriceRow> parseCsv(String csv) {
-    final rows = <PriceRow>[];
-    for (final line in csv.split('\n').skip(1)) {
-      final trimmed = line.trim();
-      if (trimmed.isEmpty) continue;
-      final cols = trimmed.split(',');
-      if (cols.length < 6) continue;
-      try {
-        rows.add(
-          PriceRow(
-            date: PriceRow.parseDate(cols[0]),
-            persianDate: cols[1].trim(),
-            open: int.parse(cols[2].trim()),
-            low: int.parse(cols[3].trim()),
-            high: int.parse(cols[4].trim()),
-            close: int.parse(cols[5].trim()),
-          ),
-        );
-      } on FormatException {
-        continue; // skip malformed lines
-      }
-    }
-    return rows;
-  }
+  static List<PriceRow> parseCsv(String csv) => parsePriceCsv(csv);
 }

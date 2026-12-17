@@ -5,7 +5,7 @@
 /// (roughly 1389..1410 Jalali).
 library;
 
-import 'package:flutter/foundation.dart';
+import 'package:meta/meta.dart';
 
 class JalaliDate {
   final int year;

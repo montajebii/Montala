@@ -6,7 +6,7 @@
 /// configured price basis — the same rules as the profit calculator.
 library;
 
-import 'calculator.dart';
+import 'engine.dart';
 import '../models.dart';
 
 /// Values [holdings] at [date] using [history].

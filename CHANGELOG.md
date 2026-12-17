@@ -18,6 +18,34 @@ Release rules (see `docs/RELEASING.md`):
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-17
+
+### Fixed
+
+- Android release builds no longer depend on the flutter-io.cn mirror being
+  up: CI downloads the Flutter engine artifacts from the official
+  `storage.googleapis.com/download.flutter.io` repository (local builds in
+  Iran keep using the mirror). This is what blocked publishing 1.3.0.
+
+### Build
+
+- Version bumped to `1.3.1+7`. This includes everything from `[1.3.0]`; the
+  1.3.0 GitHub release could not be published because its Android job failed
+  on the unreachable mirror, and its tag is never moved.
+
+### Fixed
+
+- Android release builds no longer depend on the flutter-io.cn mirror being
+  up: CI downloads the Flutter engine artifacts from the official
+  `storage.googleapis.com/download.flutter.io` repository (local builds in
+  Iran keep using the mirror). This is what blocked publishing 1.3.0.
+
+### Build
+
+- Version bumped to `1.3.1+7`. This includes everything from `[1.3.0]`; the
+  1.3.0 GitHub release could not be published because its Android job failed
+  on the unreachable mirror, and its tag is never moved.
+
 ## [1.3.0] - 2026-12-17
 
 ### Added
@@ -291,7 +319,8 @@ Release rules (see `docs/RELEASING.md`):
 - Flutter application for Android, Windows, Linux and the web (RTL,
   Vazirmatn).
 
-[Unreleased]: https://github.com/montajebii/Montala/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/montajebii/Montala/compare/v1.3.1...HEAD
+[1.3.1]: https://github.com/montajebii/Montala/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/montajebii/Montala/compare/v1.2.2...v1.3.0
 [1.2.2]: https://github.com/montajebii/Montala/compare/v1.2.1...v1.2.2
 [1.2.1]: https://github.com/montajebii/Montala/compare/v1.2.0...v1.2.1

@@ -1,7 +1,7 @@
 name: montala
 description: "مُنتَلا — جعبه‌ابزار دارایی‌های ایرانی: سود و زیان فرضی، ارزش سبد، تابلو زنده و ارزش دارایی شخصی"
 publish_to: "none"
-version: 1.3.0+6
+version: 1.3.1+7
 environment:
   sdk: ">=3.4.0 <4.0.0"
 

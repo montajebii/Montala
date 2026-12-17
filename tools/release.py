@@ -311,10 +311,13 @@ def cmd_prepare(args: argparse.Namespace) -> None:
 
     date = args.date or dt.date.today().isoformat()
     replacement = f"\n## [{version}] - {date}\n" + (f"\n{body}\n\n" if body else "\n")
+    # Keep the [Unreleased] heading but replace its body: the promoted
+    # entries now live under the dated section, and copying the body while
+    # leaving the original in place duplicated the whole section.
     text = (
         text[: unreleased["heading_end"]]
         + replacement
-        + text[unreleased["heading_end"]:].lstrip("\n")
+        + text[unreleased["end"]:]
     )
     text = update_link_block(text, version, previous_version)
     CHANGELOG.write_text(text)

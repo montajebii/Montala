@@ -301,7 +301,8 @@ class _BasisToggle extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           for (final b in PriceBasis.values)
-            GestureDetector(
+            InkWell(
+              borderRadius: BorderRadius.circular(6),
               onTap: () => onChanged(b),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 150),

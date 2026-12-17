@@ -7,6 +7,7 @@ import '../../core/models.dart';
 import '../../core/util/jalali.dart';
 import '../app_scope.dart';
 import '../theme.dart';
+import '../tv/tv_mode.dart';
 import '../widgets/common.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -42,6 +43,21 @@ class SettingsScreen extends StatelessWidget {
                             ),
                             subtitle: const Text(
                               'ذخیره‌سازی داخلی همیشه بر پایه ریال است',
+                              style: TextStyle(fontSize: 11),
+                            ),
+                          ),
+                          const Divider(height: 1),
+                          SwitchListTile(
+                            value: TvScope.enabledOf(context),
+                            onChanged: (v) =>
+                                TvScope.controllerOf(context)?.setEnabled(v),
+                            title: const Text(
+                              'حالت تلویزیون (۱۰ فوتی)',
+                              style: TextStyle(fontSize: 13.5),
+                            ),
+                            subtitle: const Text(
+                              'رابط بزرگ‌تر برای فاصله نشستن از تلویزیون؛ '
+                              'کلید F10 هم آن را روشن/خاموش می‌کند',
                               style: TextStyle(fontSize: 11),
                             ),
                           ),

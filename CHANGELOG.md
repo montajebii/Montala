@@ -18,8 +18,17 @@ Release rules (see `docs/RELEASING.md`):
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-17
+
 ### Added
 
+- حالت تلویزیون (۱۰ فوتی): رابط بزرگ‌شده برای Android TV و مرورگر تلویزیون
+  (Samsung Tizen، LG webOS)، با ناوبری کامل ریموت (کلیدهای جهت‌دار، Enter،
+  بازگشت)، بوم ۷۲۰ خطی مقیاس‌شده، حاشیه امن ۵٪ و کاشی‌های بزرگ‌تر صفحه اصلی.
+  فعال‌سازی خودکار روی تلویزیون، با `?tv=1` در وب، کلید `F10` یا سوئیچ تنظیمات.
+- بسته‌بندی تلویزیون: مانیفست Android TV (leanback launcher، بنر ۳۲۰×۱۸۰،
+  بدون نیاز به touchscreen)، `config.xml` تایزن و `appinfo.json` وب‌اواس
+  (docs/TV.md).
 - سه ویجت صفحهٔ اصلی اندروید: «نرخ امروز» (۴×۲، قیمت طلای ۱۸، سکه امامی و
   دلار با دکمهٔ به‌روزرسانی)، «ارزش دارایی من» (۴×۲، ارزش کل و سود/زیان امروز)
   و «محاسبهٔ سریع» (۲×۲، میان‌بر ابزار سود و زیان با آخرین مبلغ). هر ویجت با
@@ -327,7 +336,8 @@ Release rules (see `docs/RELEASING.md`):
 - Flutter application for Android, Windows, Linux and the web (RTL,
   Vazirmatn).
 
-[Unreleased]: https://github.com/montajebii/Montala/compare/v1.3.1...HEAD
+[Unreleased]: https://github.com/montajebii/Montala/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/montajebii/Montala/compare/v1.3.1...v1.4.0
 [1.3.1]: https://github.com/montajebii/Montala/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/montajebii/Montala/compare/v1.2.2...v1.3.0
 [1.2.2]: https://github.com/montajebii/Montala/compare/v1.2.1...v1.2.2

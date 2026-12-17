@@ -15,6 +15,7 @@ class Settings extends ChangeNotifier {
   static const _kLastUpdate = 'last_update_iso';
   static const _kAndroidPromptSeen = 'android_prompt_seen';
   static const _kIosInstallHintSeen = 'ios_install_hint_seen';
+  static const _kTvMode = 'tv_mode';
 
   /// Null when preferences could not be opened (blocked storage, a browser
   /// that never answered). The app then runs with the defaults and the setters
@@ -29,6 +30,10 @@ class Settings extends ChangeNotifier {
   bool _androidPromptSeen = false;
   bool _iosInstallHintSeen = false;
 
+  /// The user's explicit TV-mode choice. Null means "decide from the
+  /// platform": TV devices and TV browsers start in TV mode.
+  bool? _tvMode;
+
   bool get inToman => _inToman;
   PriceBasis get basis => _basis;
   bool get splitAmount => _splitAmount;
@@ -41,6 +46,9 @@ class Settings extends ChangeNotifier {
 
   /// True once the iPhone/iPad hint has been dismissed, so it is not repeated.
   bool get iosInstallHintSeen => _iosInstallHintSeen;
+
+  /// Explicit TV-mode choice; null means auto-detect.
+  bool? get tvMode => _tvMode;
   UnitDisplay get unit => _inToman ? UnitDisplay.toman : UnitDisplay.rial;
 
   /// True when the cached data is older than [maxAge].
@@ -58,6 +66,7 @@ class Settings extends ChangeNotifier {
     _autoUpdate = prefs.getBool(_kAutoUpdate) ?? true;
     _androidPromptSeen = prefs.getBool(_kAndroidPromptSeen) ?? false;
     _iosInstallHintSeen = prefs.getBool(_kIosInstallHintSeen) ?? false;
+    _tvMode = prefs.getBool(_kTvMode);
     final basisName = prefs.getString(_kBasis);
     _basis = basisName == 'open' ? PriceBasis.open : PriceBasis.close;
     final last = prefs.getString(_kLastUpdate);
@@ -100,6 +109,16 @@ class Settings extends ChangeNotifier {
     if (_iosInstallHintSeen) return;
     _iosInstallHintSeen = true;
     await _prefs?.setBool(_kIosInstallHintSeen, true);
+    notifyListeners();
+  }
+
+  Future<void> setTvMode(bool? v) async {
+    _tvMode = v;
+    if (v == null) {
+      await _prefs?.remove(_kTvMode);
+    } else {
+      await _prefs?.setBool(_kTvMode, v);
+    }
     notifyListeners();
   }
 

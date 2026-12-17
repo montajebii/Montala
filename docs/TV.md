@@ -91,50 +91,64 @@ localhost) for a quick check: `python3 -m http.server -d build/web 8080`.
 
 ## Tizen (Samsung)
 
-Requires Tizen Studio with the TV extension (Samsung) and a certificate
-profile (`tizen certificate`). Verify with `which tizen`; if absent, the
-files below are ready and these are the exact commands to run later.
+Requires Tizen Studio (`~/tizen-studio/tools/ide/bin/tizen`), Java, and - for a
+retail Samsung TV - a Samsung distributor certificate. Verified here with
+Tizen CLI 2.5.25 and Java 21.
 
 ```bash
-flutter build web --release
-rm -rf build/web-tv && cp -r build/web build/web-tv
-cp packaging/tizen/config.xml packaging/tizen/icon.png build/web-tv/
+./tools/package_tv.sh --no-build      # stages dist/tv/tizen (web build + config.xml + icon)
+export PATH=~/tizen-studio/tools/ide/bin:$PATH
 
-tizen package -t wgt -s <security-profile> -o dist -- build/web-tv
-# -> dist/MontalaTV.wgt
+# Once: author certificate. The password lives outside the repo, in
+# ~/.config/montala/tizen-author-password (mode 600) - never commit it.
+PW_FILE=~/.config/montala/tizen-author-password
+tizen certificate -a montala-author -p "$(cat $PW_FILE)" -f montala-author \
+  -n "M0nt" -o "M0nt" -c IR -ct Tehran -s Tehran
 
-# Install on the TV (Developer mode on, Host PC IP registered on the TV):
-tizen install -n dist/MontalaTV.wgt -t <TV-name>
+# Once: security profile = author cert + Tizen's public distributor cert.
+tizen security-profiles add -n montala-tv \
+  -a ~/tizen-studio-data/keystore/author/montala-author.p12 -p "$(cat $PW_FILE)" \
+  -d ~/tizen-studio/tools/certificate-generator/certificates/distributor/tizen-distributor-signer.p12 \
+  -dp tizenpkcs12passfordsigner -A -f
+
+tizen package -t wgt -s montala-tv -o "$PWD/dist/tv" -- "$PWD/dist/tv/tizen"
+# -> dist/tv/مُنتَلا.wgt, renamed by the script to Montala-<version>-tv.wgt
+#    (~14.4 MiB, signed: author-signature.xml + signature1.xml)
+
+# Install on the TV (Developer mode on, host PC IP registered on the TV):
+tizen install -n dist/tv/Montala-1.5.0-tv.wgt -t <TV-name>
 tizen run -p MontalaTV.Montala -t <TV-name>
 ```
 
-If the TV profile is missing from Tizen Studio, install the "TV Extension"
-in the Tizen Studio package manager, or drop `<tizen:profile
-name="tv-samsung"/>` from `config.xml` when packaging for a generic Tizen TV.
+`tizen build-web` is not needed for a plain web app (no Tizen UI framework);
+the package command processes the web directory directly.
+
+**Owner must supply:** a Samsung distributor certificate from the Samsung
+Seller Office (the package above is signed with Tizen's public distributor,
+which the CLI itself warns is for emulator/reference testing), and the TV in
+Developer mode. The author certificate can stay the local one.
 
 ## webOS (LG)
 
-Requires the webOS TV SDK (`ares` CLI) and the Developer Mode app on the TV.
-Verify with `which ares-package`; if absent, the files below are ready and
-these are the exact commands to run later.
+Requires the webOS TV SDK (`ares` in `~/.local/bin`, npm package
+`@webos-tools/cli`). Verified here with ares 3.2.6.
 
 ```bash
-flutter build web --release
-rm -rf build/web-tv && cp -r build/web build/web-tv
-cp packaging/webos/appinfo.json packaging/webos/icon.png \
-   packaging/webos/largeIcon.png build/web-tv/
-
-ares-package build/web-tv -o dist
-# -> dist/ir.m0nt.montala_1.4.0_all.ipk
+./tools/package_tv.sh --no-build      # stages dist/tv/webos
+ares-package dist/tv/webos -o dist/tv
+# -> dist/tv/ir.m0nt.montala_1.5.0_all.ipk (~14.4 MiB, unsigned)
 
 ares-setup-device                     # once: add the TV (IP + passphrase)
-ares-install dist/ir.m0nt.montala_1.4.0_all.ipk -d <device>
+ares-install dist/tv/ir.m0nt.montala_1.5.0_all.ipk -d <device>
 ares-launch ir.m0nt.montala -d <device>
 ```
 
-`disableBackHistoryAPI` is `true`, so the TV's back key reaches the app as a
-key event instead of browser history; the app's Escape/browser-back shortcut
-pops the current screen.
+`ares-package` has no signing option (checked in `--help`), so the `.ipk` is
+unsigned; installing on a TV uses Developer Mode. Store publishing goes
+through the LG Seller Lounge, which signs with the owner's LG account.
+
+**Owner must supply:** the TV in Developer Mode (or an LG seller account for
+store publishing) and the device passphrase for `ares-setup-device`.
 
 ## Testing without a TV
 
@@ -161,5 +175,6 @@ Needs a real TV or SDK:
   browser may map some keys before Flutter sees them).
 - Overscan on a physical panel (margins are 5%; some TVs still crop more).
 - Android TV launcher banner rendering and D-pad on the device.
-- Packaging/installation on Tizen and webOS (SDKs are not installed here).
+- Installing the packaged `.wgt`/`.ipk` on a TV: needs Developer mode on the
+  device and, for a Samsung TV, a Samsung distributor certificate.
 

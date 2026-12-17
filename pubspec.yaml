@@ -21,7 +21,8 @@ dependencies:
   file_picker: ^13.3.3
   url_launcher: ^6.3.2
   # Browser APIs for the web build: the PNG download path in
-  # lib/core/util/png_save_web.dart.
+  # lib/core/util/png_save_web.dart and IndexedDB in
+  # lib/core/portfolio/portfolio_idb_web.dart.
   web: ^1.1.0
 
 dependency_overrides:

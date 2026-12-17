@@ -79,6 +79,12 @@ make_zip "Montala-$VERSION-webos-staged.zip" webos
 if command -v tizen >/dev/null 2>&1 && [[ -n "$PROFILE" ]]; then
   log "tizen package (.wgt)"
   tizen package -t wgt -s "$PROFILE" -o "$DIST" -- "$TIZEN_DIR"
+  # Tizen names the package after <name> in config.xml (Persian); keep a
+  # stable ASCII artefact name next to it for scripts and store uploads.
+  for f in "$DIST"/*.wgt; do
+    [[ -e "$f" && "$f" != "$DIST/Montala-$VERSION-tv.wgt" ]] || continue
+    mv "$f" "$DIST/Montala-$VERSION-tv.wgt"
+  done
 else
   log "Tizen SDK not available (or no --profile): staged only"
   echo "  run: tizen package -t wgt -s <profile> -o dist/tv -- $TIZEN_DIR"

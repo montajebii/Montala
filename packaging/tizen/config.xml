@@ -9,7 +9,7 @@
 <widget xmlns="http://www.w3.org/ns/widgets"
         xmlns:tizen="http://tizen.org/ns/widgets"
         id="http://m0nt.ir/montala"
-        version="1.4.0"
+        version="1.5.0"
         viewmodes="maximized">
     <access origin="*" subdomains="true"/>
     <content src="index.html"/>

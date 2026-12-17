@@ -33,10 +33,15 @@ class SymbolUpdateResult {
 class Updater {
   final http.Client _client;
   final Duration _timeout;
+  final Duration _deadline;
 
-  Updater({http.Client? client, Duration? timeout })
-      : _client = client ?? http.Client(),
-        _timeout = timeout ?? const Duration(seconds: 60);
+  Updater({
+    http.Client? client,
+    Duration? timeout,
+    Duration? deadline,
+  })  : _client = client ?? http.Client(),
+        _timeout = timeout ?? const Duration(seconds: 30),
+        _deadline = deadline ?? const Duration(minutes: 3);
 
   static const _userAgent =
       'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 '
@@ -55,9 +60,8 @@ class Updater {
     Object? lastError;
     for (var attempt = 1; attempt <= attempts; attempt++) {
       try {
-        final response = await _client
-            .get(_uri(symbol.apiName), headers: {'User-Agent': _userAgent})
-            .timeout(_timeout);
+        final response = await _client.get(_uri(symbol.apiName),
+            headers: {'User-Agent': _userAgent}).timeout(_timeout);
         if (response.statusCode != 200) {
           throw http.ClientException(
             'HTTP ${response.statusCode}',
@@ -88,13 +92,30 @@ class Updater {
   }
 
   /// Updates all symbols sequentially (keeps load on the API polite).
+  ///
+  /// The whole run is capped by [_deadline]: a slow or half-blocked network
+  /// must not keep retrying for many minutes in the background. Symbols not
+  /// reached before the deadline are reported as failed, and the bundled
+  /// archive stays in use.
   Future<List<SymbolUpdateResult>> updateAll() async {
     await AppDb.metaSet(
       'last_update_attempt',
       DateTime.now().toIso8601String(),
     );
+    final clock = Stopwatch()..start();
     final results = <SymbolUpdateResult>[];
     for (final symbol in kSymbols) {
+      if (clock.elapsed > _deadline) {
+        results.add(
+          SymbolUpdateResult(
+            symbolId: symbol.id,
+            ok: false,
+            rowsWritten: 0,
+            error: 'update deadline exceeded',
+          ),
+        );
+        continue;
+      }
       final r = await updateSymbol(symbol);
       results.add(r);
     }

@@ -43,11 +43,8 @@ void main() {
     for (final symbol in kSymbols) {
       final f = File(symbol.csvAsset);
       expect(f.existsSync(), isTrue, reason: 'missing ${symbol.csvAsset}');
-      expectedRows += f
-          .readAsLinesSync()
-          .skip(1)
-          .where((l) => l.trim().isNotEmpty)
-          .length;
+      expectedRows +=
+          f.readAsLinesSync().skip(1).where((l) => l.trim().isNotEmpty).length;
     }
 
     final imported = await Importer.importAllIfNeeded();
@@ -70,6 +67,33 @@ void main() {
     }
     // Idempotent: a second call must not re-import.
     expect(await Importer.importAllIfNeeded(), 0);
+  });
+
+  test('one failing CSV does not abort the seed import', () async {
+    // Pretend two files still need importing: one will fail, one must succeed.
+    final failing = kSymbols.first;
+    final working = kSymbols[1];
+    await AppDb.metaSet('assets_imported', '0');
+    await AppDb.metaSet('seed_imported_${failing.id}', '0');
+    await AppDb.metaSet('seed_imported_${working.id}', '0');
+
+    final imported = await Importer.importAllIfNeeded(
+      loadAsset: (asset) async {
+        if (asset == failing.csvAsset) {
+          throw StateError('simulated missing asset');
+        }
+        return File(asset).readAsString();
+      },
+    );
+    expect(imported, greaterThan(0),
+        reason: 'the working CSV must still be imported');
+    expect(await AppDb.metaGet('assets_imported'), isNot('1'),
+        reason: 'the global flag stays off while one file is missing');
+    expect(await AppDb.metaGet('seed_imported_${working.id}'), '1');
+
+    // Retrying with the real bundle completes the import.
+    await Importer.importAllIfNeeded();
+    expect(await AppDb.metaGet('assets_imported'), '1');
   });
 
   test('dashboard rows survive a SQLite round-trip', () async {
@@ -171,8 +195,7 @@ void main() {
     final context = tester.element(find.text('ارزش دارایی من'));
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) =>
-            NetWorthScreen(storeOverride: PrefsPortfolioStore()),
+        builder: (_) => NetWorthScreen(storeOverride: PrefsPortfolioStore()),
       ),
     );
     await tester.pumpAndSettle();

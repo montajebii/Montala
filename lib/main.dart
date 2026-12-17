@@ -7,6 +7,7 @@
 ///  4. show the UI.
 library;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -56,16 +57,36 @@ Future<void> main() async {
 }
 
 Future<void> _bootstrap() async {
-  await SystemChrome.setPreferredOrientations([
-    DeviceOrientation.portraitUp,
-    DeviceOrientation.landscapeLeft,
-    DeviceOrientation.landscapeRight,
-  ]);
+  // Orientation locking is not implemented on the web, and the platform
+  // channel behind it can stall in some browsers. It must never gate the
+  // first frame, so on the web it is skipped and elsewhere it is bounded.
+  if (!kIsWeb) {
+    try {
+      await SystemChrome.setPreferredOrientations([
+        DeviceOrientation.portraitUp,
+        DeviceOrientation.landscapeLeft,
+        DeviceOrientation.landscapeRight,
+      ]).timeout(const Duration(seconds: 3));
+    } catch (error) {
+      debugPrint('orientation setup failed (continuing): $error');
+    }
+  }
 
-  await initDatabaseFactoryForPlatform();
+  try {
+    await initDatabaseFactoryForPlatform().timeout(const Duration(seconds: 5));
+  } catch (error, stack) {
+    debugPrint('db factory init failed (continuing): $error\n$stack');
+  }
 
   final settings = Settings();
-  await settings.load();
+  // Storage can be blocked (private mode, sandboxed iframe, hardened cookie
+  // settings) and SharedPreferences can then stall. Booting with defaults is
+  // always better than not booting; preferences just do not persist.
+  try {
+    await settings.load().timeout(const Duration(seconds: 5));
+  } catch (error, stack) {
+    debugPrint('settings.load failed (using defaults): $error\n$stack');
+  }
   StartupTiming.mark('settings');
 
   // The archive is read behind the first frame, not in front of it: the seed
@@ -76,11 +97,23 @@ Future<void> _bootstrap() async {
   final history = <String, List<PriceRow>>{};
   final calculator = Calculator(history);
 
+  /// Re-reads every series into [history]. Each read is bounded and isolated:
+  /// one slow or broken symbol must not keep the tools shut forever.
+  Future<void> reloadHistory() async {
+    for (final symbol in kSymbols) {
+      try {
+        history[symbol.id] = await AppDb.pricesForSymbol(symbol.id)
+            .timeout(const Duration(seconds: 5));
+      } catch (error) {
+        debugPrint('reading ${symbol.id} failed: $error');
+        history[symbol.id] = const <PriceRow>[];
+      }
+    }
+  }
+
   Future<void> loadArchive() async {
     await Importer.importAllIfNeeded();
-    for (final symbol in kSymbols) {
-      history[symbol.id] = await AppDb.pricesForSymbol(symbol.id);
-    }
+    await reloadHistory();
     StartupTiming.mark('archive');
   }
 
@@ -99,9 +132,7 @@ Future<void> _bootstrap() async {
     if (results.any((r) => r.ok)) {
       await settings.setLastUpdate(DateTime.now());
     }
-    for (final symbol in kSymbols) {
-      history[symbol.id] = await AppDb.pricesForSymbol(symbol.id);
-    }
+    await reloadHistory();
     calculator.markPricesChanged();
 
     // The snapshot is local and small; a failure here must never turn a

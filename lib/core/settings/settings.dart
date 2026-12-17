@@ -16,7 +16,10 @@ class Settings extends ChangeNotifier {
   static const _kAndroidPromptSeen = 'android_prompt_seen';
   static const _kIosInstallHintSeen = 'ios_install_hint_seen';
 
-  late SharedPreferences _prefs;
+  /// Null when preferences could not be opened (blocked storage, a browser
+  /// that never answered). The app then runs with the defaults and the setters
+  /// simply do not persist, instead of crashing on a late field.
+  SharedPreferences? _prefs;
 
   bool _inToman = true;
   PriceBasis _basis = PriceBasis.close;
@@ -48,60 +51,61 @@ class Settings extends ChangeNotifier {
   }
 
   Future<void> load() async {
-    _prefs = await SharedPreferences.getInstance();
-    _inToman = _prefs.getBool(_kInToman) ?? true;
-    _splitAmount = _prefs.getBool(_kSplit) ?? false;
-    _autoUpdate = _prefs.getBool(_kAutoUpdate) ?? true;
-    _androidPromptSeen = _prefs.getBool(_kAndroidPromptSeen) ?? false;
-    _iosInstallHintSeen = _prefs.getBool(_kIosInstallHintSeen) ?? false;
-    final basisName = _prefs.getString(_kBasis);
+    final prefs = await SharedPreferences.getInstance();
+    _prefs = prefs;
+    _inToman = prefs.getBool(_kInToman) ?? true;
+    _splitAmount = prefs.getBool(_kSplit) ?? false;
+    _autoUpdate = prefs.getBool(_kAutoUpdate) ?? true;
+    _androidPromptSeen = prefs.getBool(_kAndroidPromptSeen) ?? false;
+    _iosInstallHintSeen = prefs.getBool(_kIosInstallHintSeen) ?? false;
+    final basisName = prefs.getString(_kBasis);
     _basis = basisName == 'open' ? PriceBasis.open : PriceBasis.close;
-    final last = _prefs.getString(_kLastUpdate);
+    final last = prefs.getString(_kLastUpdate);
     _lastUpdate = last == null ? null : DateTime.tryParse(last);
     notifyListeners();
   }
 
   Future<void> setInToman(bool v) async {
     _inToman = v;
-    await _prefs.setBool(_kInToman, v);
+    await _prefs?.setBool(_kInToman, v);
     notifyListeners();
   }
 
   Future<void> setBasis(PriceBasis v) async {
     _basis = v;
-    await _prefs.setString(_kBasis, v == PriceBasis.open ? 'open' : 'close');
+    await _prefs?.setString(_kBasis, v == PriceBasis.open ? 'open' : 'close');
     notifyListeners();
   }
 
   Future<void> setSplitAmount(bool v) async {
     _splitAmount = v;
-    await _prefs.setBool(_kSplit, v);
+    await _prefs?.setBool(_kSplit, v);
     notifyListeners();
   }
 
   Future<void> setAutoUpdate(bool v) async {
     _autoUpdate = v;
-    await _prefs.setBool(_kAutoUpdate, v);
+    await _prefs?.setBool(_kAutoUpdate, v);
     notifyListeners();
   }
 
   Future<void> markAndroidPromptSeen() async {
     if (_androidPromptSeen) return;
     _androidPromptSeen = true;
-    await _prefs.setBool(_kAndroidPromptSeen, true);
+    await _prefs?.setBool(_kAndroidPromptSeen, true);
     notifyListeners();
   }
 
   Future<void> markIosInstallHintSeen() async {
     if (_iosInstallHintSeen) return;
     _iosInstallHintSeen = true;
-    await _prefs.setBool(_kIosInstallHintSeen, true);
+    await _prefs?.setBool(_kIosInstallHintSeen, true);
     notifyListeners();
   }
 
   Future<void> setLastUpdate(DateTime v) async {
     _lastUpdate = v;
-    await _prefs.setString(_kLastUpdate, v.toIso8601String());
+    await _prefs?.setString(_kLastUpdate, v.toIso8601String());
     notifyListeners();
   }
 }

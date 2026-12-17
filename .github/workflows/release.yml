@@ -28,6 +28,7 @@ jobs:
         with: {channel: stable, flutter-version: 3.47.8, cache: true}
       - run: flutter pub get
       - run: flutter build web --release
+      - run: dart run bin/montala.dart api --out build/web
       - name: Zip site
         run: |
           VERSION="${GITHUB_REF_NAME#v}"

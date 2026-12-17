@@ -5,14 +5,11 @@
 /// directly because the API sends `Access-Control-Allow-Origin: *`.
 library;
 
-import 'dart:convert';
-
-import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
-import '../models.dart';
 import '../symbols.dart';
 import '../db/app_db.dart';
+import 'tgju_source.dart';
 
 class SymbolUpdateResult {
   final String symbolId;
@@ -48,8 +45,7 @@ class Updater {
       '(KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
 
   Uri _uri(String apiName) => Uri.parse(
-        'https://api.tgju.org/v1/market/indicator/summary-table-data/'
-        '$apiName?lang=fa&order_dir=asc',
+        '$kTgjuBase$apiName?lang=fa&order_dir=asc',
       );
 
   /// Fetches one symbol with up to [attempts] tries.
@@ -68,7 +64,7 @@ class Updater {
             _uri(symbol.apiName),
           );
         }
-        final rows = parseApiPayload(response.body);
+        final rows = parseTgjuPayload(response.body);
         if (rows.isEmpty) {
           throw const FormatException('empty data payload');
         }
@@ -126,62 +122,5 @@ class Updater {
       );
     }
     return results;
-  }
-
-  /// Rows come as:
-  /// [open, low, high, close, change(span), changePct(span), gregorian, persian]
-  @visibleForTesting
-  static List<PriceRow> parseApiPayload(String body) {
-    final payload = jsonDecode(body);
-    if (payload is! Map<String, dynamic> || payload['data'] is! List) {
-      return const [];
-    }
-    final rows = <PriceRow>[];
-    for (final item in payload['data'] as List) {
-      if (item is! List || item.length < 8) continue;
-      final gregorian = _plainText(item[6]);
-      final persian = _plainText(item[7]);
-      final open = _parsePrice(item[0]);
-      final low = _parsePrice(item[1]);
-      final high = _parsePrice(item[2]);
-      final close = _parsePrice(item[3]);
-      if (gregorian.isEmpty || persian.isEmpty) continue;
-      if (open == null || low == null || high == null || close == null) {
-        continue;
-      }
-      DateTime date;
-      try {
-        date = PriceRow.parseDate(gregorian);
-      } on FormatException {
-        continue;
-      }
-      rows.add(
-        PriceRow(
-          date: date,
-          persianDate: persian,
-          open: open,
-          low: low,
-          high: high,
-          close: close,
-        ),
-      );
-    }
-    rows.sort((a, b) => a.date.compareTo(b.date));
-    return rows;
-  }
-
-  static String _plainText(Object? v) {
-    if (v is String) return v.trim();
-    return '';
-  }
-
-  static int? _parsePrice(Object? v) {
-    if (v is num) return v.round();
-    if (v is String) {
-      final cleaned = v.replaceAll(',', '').trim();
-      if (cleaned.isEmpty || cleaned == '-') return null;
-      return int.tryParse(cleaned);
-    }
-    return null;
   }
 }

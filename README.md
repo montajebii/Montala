@@ -71,6 +71,29 @@ Tizen و webOS: [docs/TV.md](docs/TV.md).
 دقیقه (یا با دکمهٔ ↻) دوباره خوانده می‌شوند. جزئیات معماری، فایل‌ها و روش
 تست روی دستگاه: [docs/android-widgets.md](docs/android-widgets.md).
 
+## CLI و API
+
+همان موتورهای برنامه روی خط فرمان هم در دسترس‌اند (Dart CLI، بدون Flutter):
+
+```bash
+dart run bin/montala.dart --help
+dart run bin/montala.dart what-if --amount 50000000 --from 1402/01/01
+dart run bin/montala.dart portfolio --holding sekeb=40 --date 1400/01/01
+dart run bin/montala.dart prices --api https://tala.m0nt.ir
+```
+
+و نسخه وب یک API JSON ایستا هم منتشر می‌کند (`/api/v1/`) که در زمان ساخت از
+همان داده باندل‌شده ساخته می‌شود:
+
+```bash
+curl -s https://tala.m0nt.ir/api/v1/prices.json | jq
+curl -s https://tala.m0nt.ir/api/v1/version.json | jq .dataThrough
+```
+
+چون میزبانی ایستاست، فقط فایل‌های از پیش ساخته‌شده در دسترس‌اند؛ محاسبه با
+پارامترهای دلخواه به سرور نیاز دارد (یا همین CLI). راهنمای کامل:
+[docs/CLI.md](docs/CLI.md) و [docs/API.md](docs/API.md).
+
 ## داده
 
 - هشت دارایی: دلار آمریکا، طلای ۱۸ و ۲۴ عیار، سکه تمام امامی، سکه بهار

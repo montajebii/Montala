@@ -1,7 +1,7 @@
 /// Core data models shared across engine layers.
 library;
 
-import 'package:flutter/foundation.dart';
+import 'package:meta/meta.dart';
 
 enum PriceBasis { open, close }
 

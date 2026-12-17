@@ -37,6 +37,11 @@ export PUB_HOSTED_URL="${PUB_HOSTED_URL:-https://pub.flutter-io.cn}"
 export FLUTTER_STORAGE_BASE_URL="${FLUTTER_STORAGE_BASE_URL:-https://storage.flutter-io.cn}"
 
 log() { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
+dart_bin() {
+  if command -v dart >/dev/null 2>&1; then command -v dart
+  else printf '%s/dart' "$(dirname "$(command -v flutter)")"
+  fi
+}
 die() { printf '\033[1;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
 usage() { sed -n '2,22p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
@@ -125,6 +130,10 @@ for target in "${TARGETS[@]}"; do
     web)
       log "Building web"
       ( cd "$APP_DIR" && flutter build web --release $PUB_ARG )
+      # Static JSON API (/api/v1) from the same bundled dataset; the site is
+      # plain GitHub Pages hosting, so the API is generated, not served.
+      log "Generating static API"
+      ( cd "$APP_DIR" && "$(dart_bin)" run bin/montala.dart api --out build/web )
       rm -rf "$DIST/web"
       cp -r "$APP_DIR/build/web" "$DIST/web"
       # The wasm SQLite files are only needed by the old backend; the web build

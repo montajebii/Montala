@@ -9,7 +9,7 @@ library;
 
 import 'package:flutter/foundation.dart';
 
-import '../calc/calculator.dart';
+import '../calc/engine.dart';
 import '../models.dart';
 import 'portfolio_models.dart';
 

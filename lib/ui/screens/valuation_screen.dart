@@ -6,7 +6,10 @@
 /// configured price basis, mirroring the profit calculator's rules.
 library;
 
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/calc/calculator.dart';
@@ -14,6 +17,8 @@ import '../../core/calc/valuation.dart';
 import '../../core/models.dart';
 import '../../core/symbols.dart';
 import '../../core/util/format.dart';
+import '../../core/util/png_save_io.dart'
+    if (dart.library.js_interop) '../../core/util/png_save_web.dart';
 import '../../core/util/jalali.dart';
 import '../../core/util/jalali_picker.dart';
 import '../app_scope.dart';
@@ -31,10 +36,14 @@ class ValuationScreen extends StatefulWidget {
 class _ValuationScreenState extends State<ValuationScreen> {
   late final Map<String, TextEditingController> _quantityControllers;
   final GlobalKey _resultKey = GlobalKey();
+
+  /// Wraps the result card so it can be rendered to a PNG.
+  final GlobalKey _captureKey = GlobalKey();
   DateTime _date = DateTime.now();
   ValuationResult? _result;
   bool _calculating = false;
   bool _resultHighlighted = false;
+  bool _saving = false;
 
   @override
   void initState() {
@@ -183,6 +192,42 @@ class _ValuationScreenState extends State<ValuationScreen> {
       ..showSnackBar(const SnackBar(content: Text('نتیجه کپی شد.')));
   }
 
+  /// Renders the result card to a PNG and hands it to the user: a download on
+  /// the web, a "save as" dialog on the native builds.
+  Future<void> _saveResultImage() async {
+    if (_saving) return;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _saving = true);
+    try {
+      final boundary = _captureKey.currentContext?.findRenderObject()
+          as RenderRepaintBoundary?;
+      if (boundary == null) return;
+      final image = await boundary.toImage(pixelRatio: 2.5);
+      final data = await image.toByteData(format: ui.ImageByteFormat.png);
+      image.dispose();
+      if (data == null) throw StateError('empty image');
+      final saved = await savePng(
+        data.buffer.asUint8List(),
+        'montala-valuation-${_date.year}-${_date.month}-${_date.day}.png',
+      );
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(saved ? 'تصویر نتیجه ذخیره شد.' : 'ذخیرهٔ تصویر لغو شد.'),
+          ),
+        );
+    } catch (error) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('ساخت تصویر ممکن نشد.')),
+        );
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final settings = AppScope.of(context).settings;
@@ -290,11 +335,16 @@ class _ValuationScreenState extends State<ValuationScreen> {
                           width: 2,
                         ),
                       ),
-                      child: _ResultCard(
-                        result: _result!,
-                        inToman: settings.inToman,
-                        basis: settings.basis,
-                        onCopy: _copyResult,
+                      child: RepaintBoundary(
+                        key: _captureKey,
+                        child: _ResultCard(
+                          result: _result!,
+                          inToman: settings.inToman,
+                          basis: settings.basis,
+                          onCopy: _copyResult,
+                          onSaveImage: _saveResultImage,
+                          saving: _saving,
+                        ),
                       ),
                       ),
                     ),
@@ -421,12 +471,16 @@ class _ResultCard extends StatelessWidget {
   final bool inToman;
   final PriceBasis basis;
   final VoidCallback onCopy;
+  final VoidCallback onSaveImage;
+  final bool saving;
 
   const _ResultCard({
     required this.result,
     required this.inToman,
     required this.basis,
     required this.onCopy,
+    required this.onSaveImage,
+    required this.saving,
   });
 
   @override
@@ -450,6 +504,17 @@ class _ResultCard extends StatelessWidget {
                   onPressed: onCopy,
                   tooltip: 'کپی نتیجه',
                   icon: const Icon(Icons.copy_rounded, size: 17),
+                ),
+                IconButton(
+                  onPressed: saving ? null : onSaveImage,
+                  tooltip: 'ذخیرهٔ تصویر نتیجه',
+                  icon: saving
+                      ? const SizedBox(
+                          width: 15,
+                          height: 15,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.image_outlined, size: 17),
                 ),
               ],
             ),

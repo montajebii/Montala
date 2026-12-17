@@ -5,7 +5,7 @@
 library;
 
 /// Semantic version, without the Android build number, e.g. `1.2.0`.
-const String kAppVersion = '1.2.2';
+const String kAppVersion = '1.3.0';
 
 /// Same version with Persian digits and the Persian decimal separator, for UI.
-const String kAppVersionFa = '۱٫۲٫۲';
+const String kAppVersionFa = '۱٫۳٫۰';

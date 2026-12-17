@@ -18,6 +18,96 @@ Release rules (see `docs/RELEASING.md`):
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-17
+
+### Added
+
+- A privacy page at `tala.m0nt.ir/privacy.html`, linked from the About screen.
+- Every tool has its own address on the web (`/#/live`, `/#/net-worth`, …):
+  tools can be linked, bookmarked, and survive a reload.
+- «ذخیرهٔ تصویر نتیجه» in basket valuation saves the result card as a PNG on
+  every platform (a download on the web).
+- The web build can be installed as a PWA and points Android visitors at the
+  Myket release; iPhone/iPad visitors get a one-time Share → Add to Home
+  Screen hint.
+- The launcher says how fresh the price data is.
+- The About screen lists recent uncaught errors and offers a copyable report;
+  nothing leaves the device.
+- The web app offers a reload when a newer version has been deployed, and its
+  offline cache is keyed to the deployed commit.
+- Link-preview card (title, description, image) for `tala.m0nt.ir`.
+
+### Changed
+
+- The launcher paints before the price archive is read; tool tiles enable once
+  the archive has arrived.
+- On the web, portfolio documents are kept in IndexedDB instead of
+  localStorage; existing documents migrate after a byte-for-byte read-back and
+  nothing is removed unless every document verified.
+- Web text no longer depends on a font from `fonts.gstatic.com` (unreachable in
+  Iran): the engine's default family is mapped to the bundled Vazirmatn.
+- The web engine loads CanvasKit from the site itself instead of the gstatic
+  CDN.
+- The launch price sync is bounded: 30 seconds per request, 3 minutes for the
+  whole run.
+
+### Fixed
+
+- A stalled asset, blocked storage API or slow database read can no longer
+  leave the app on the splash screen or keep the tools disabled forever: every
+  startup step is bounded and falls back, and one failed seed file no longer
+  aborts the other seven.
+- Settings keep working when browser storage never opens; the changes simply
+  do not persist for that session.
+
+### Build
+
+- Version bumped to `1.3.0+6`.
+
+### Added
+
+- A privacy page at `tala.m0nt.ir/privacy.html`, linked from the About screen.
+- Every tool has its own address on the web (`/#/live`, `/#/net-worth`, …):
+  tools can be linked, bookmarked, and survive a reload.
+- «ذخیرهٔ تصویر نتیجه» in basket valuation saves the result card as a PNG on
+  every platform (a download on the web).
+- The web build can be installed as a PWA and points Android visitors at the
+  Myket release; iPhone/iPad visitors get a one-time Share → Add to Home
+  Screen hint.
+- The launcher says how fresh the price data is.
+- The About screen lists recent uncaught errors and offers a copyable report;
+  nothing leaves the device.
+- The web app offers a reload when a newer version has been deployed, and its
+  offline cache is keyed to the deployed commit.
+- Link-preview card (title, description, image) for `tala.m0nt.ir`.
+
+### Changed
+
+- The launcher paints before the price archive is read; tool tiles enable once
+  the archive has arrived.
+- On the web, portfolio documents are kept in IndexedDB instead of
+  localStorage; existing documents migrate after a byte-for-byte read-back and
+  nothing is removed unless every document verified.
+- Web text no longer depends on a font from `fonts.gstatic.com` (unreachable in
+  Iran): the engine's default family is mapped to the bundled Vazirmatn.
+- The web engine loads CanvasKit from the site itself instead of the gstatic
+  CDN.
+- The launch price sync is bounded: 30 seconds per request, 3 minutes for the
+  whole run.
+
+### Fixed
+
+- A stalled asset, blocked storage API or slow database read can no longer
+  leave the app on the splash screen or keep the tools disabled forever: every
+  startup step is bounded and falls back, and one failed seed file no longer
+  aborts the other seven.
+- Settings keep working when browser storage never opens; the changes simply
+  do not persist for that session.
+
+### Build
+
+- Version bumped to `1.3.0+6`.
+
 ## [1.2.2] - 2026-11-23
 
 ### Added
@@ -201,7 +291,8 @@ Release rules (see `docs/RELEASING.md`):
 - Flutter application for Android, Windows, Linux and the web (RTL,
   Vazirmatn).
 
-[Unreleased]: https://github.com/montajebii/Montala/compare/v1.2.2...HEAD
+[Unreleased]: https://github.com/montajebii/Montala/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/montajebii/Montala/compare/v1.2.2...v1.3.0
 [1.2.2]: https://github.com/montajebii/Montala/compare/v1.2.1...v1.2.2
 [1.2.1]: https://github.com/montajebii/Montala/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/montajebii/Montala/compare/v1.0.1...v1.2.0

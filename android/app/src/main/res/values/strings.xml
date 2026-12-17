@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Home-screen widget labels (the picker) and descriptions. -->
+    <string name="widget_prices_label">نرخ امروز</string>
+    <string name="widget_prices_description">قیمت طلای ۱۸ عیار، سکه امامی و دلار</string>
+    <string name="widget_portfolio_label">ارزش دارایی من</string>
+    <string name="widget_portfolio_description">ارزش کل دارایی و سود/زیان امروز</string>
+    <string name="widget_quick_label">محاسبهٔ سریع</string>
+    <string name="widget_quick_description">میان‌بر ابزار سود و زیان فرضی با آخرین مبلغ</string>
+</resources>

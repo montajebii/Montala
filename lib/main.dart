@@ -26,6 +26,7 @@ import 'core/portfolio/portfolio_store.dart';
 import 'core/settings/settings.dart';
 import 'core/startup_timing.dart';
 import 'core/symbols.dart';
+import 'core/widgets/android_widgets.dart';
 import 'ui/app_scope.dart';
 import 'ui/routes.dart';
 import 'ui/screens/about_screen.dart';
@@ -111,9 +112,35 @@ Future<void> _bootstrap() async {
     }
   }
 
+  /// Feeds the Android home-screen widgets one small snapshot each. Widgets
+  /// are decoration: every failure here is logged and never surfaces.
+  Future<void> publishWidgets() async {
+    await AndroidWidgets.publishPrices(
+      history: history,
+      basis: settings.basis,
+      inToman: settings.inToman,
+    );
+    try {
+      final store = createPortfolioStore();
+      try {
+        await AndroidWidgets.publishPortfolio(
+          txs: await store.transactions(),
+          history: history,
+          basis: settings.basis,
+          inToman: settings.inToman,
+        );
+      } finally {
+        await store.close();
+      }
+    } catch (error) {
+      debugPrint('widget portfolio publish failed: $error');
+    }
+  }
+
   Future<void> loadArchive() async {
     await Importer.importAllIfNeeded();
     await reloadHistory();
+    await publishWidgets();
     StartupTiming.mark('archive');
   }
 
@@ -153,6 +180,7 @@ Future<void> _bootstrap() async {
     } catch (error) {
       debugPrint('portfolio snapshot failed: $error');
     }
+    await publishWidgets();
     return results;
   }
 

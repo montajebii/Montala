@@ -144,4 +144,128 @@ void main() {
       expect(zscoreAnomalies([5, 5, 5, 5]), isEmpty);
     });
   });
+
+  group('rebalancePlan', () {
+    test('balanced targets produce no moves', () {
+      final plan = rebalancePlan(
+        units: {'sekee': 1, 'gold18': 2},
+        prices: {'sekee': 100, 'gold18': 50},
+        targets: {'sekee': 50, 'gold18': 50},
+      );
+      expect(plan.moves, isEmpty);
+      expect(plan.totalToman, 200);
+      expect(rebalancePlan(
+        units: {'sekee': 1},
+        prices: {'sekee': 100},
+        targets: {'sekee': 100},
+      ).moves, isEmpty);
+    });
+
+    test('overweight is sold and underweight bought, sells first', () {
+      final plan = rebalancePlan(
+        units: {'sekee': 2, 'gold18': 1},
+        prices: {'sekee': 100, 'gold18': 100},
+        targets: {'sekee': 50, 'gold18': 50},
+      );
+      expect(plan.totalToman, 300);
+      expect(plan.moves, hasLength(2));
+      expect(plan.moves.first.action, 'SELL');
+      final sell = plan.moves.firstWhere((m) => !m.isBuy);
+      expect(sell.assetId, 'sekee');
+      expect(sell.units, closeTo(0.5, 1e-9));
+      expect(sell.amountToman, closeTo(50, 1e-9));
+      final buy = plan.moves.firstWhere((m) => m.isBuy);
+      expect(buy.assetId, 'gold18');
+      expect(buy.units, closeTo(0.5, 1e-9));
+      expect(plan.sellToman, closeTo(50, 1e-9));
+      expect(plan.buyToman, closeTo(50, 1e-9));
+    });
+
+    test('percent and fraction targets agree (normalized)', () {
+      final percent = rebalancePlan(
+        units: {'sekee': 2, 'gold18': 1},
+        prices: {'sekee': 100, 'gold18': 100},
+        targets: {'sekee': 50, 'gold18': 50},
+      );
+      final fraction = rebalancePlan(
+        units: {'sekee': 2, 'gold18': 1},
+        prices: {'sekee': 100, 'gold18': 100},
+        targets: {'sekee': 0.5, 'gold18': 0.5},
+      );
+      expect(percent.moves.length, fraction.moves.length);
+      for (var i = 0; i < percent.moves.length; i++) {
+        expect(percent.moves[i].units, closeTo(fraction.moves[i].units, 1e-9));
+      }
+    });
+
+    test('drift at or below five percentage points is ignored', () {
+      final plan = rebalancePlan(
+        units: {'sekee': 1, 'gold18': 1},
+        prices: {'sekee': 100, 'gold18': 100},
+        targets: {'sekee': 52, 'gold18': 48},
+      );
+      expect(plan.moves, isEmpty);
+    });
+
+    test('zero target sells the whole position', () {
+      final plan = rebalancePlan(
+        units: {'sekee': 1, 'gold18': 1},
+        prices: {'sekee': 100, 'gold18': 100},
+        targets: {'sekee': 100, 'gold18': 0},
+      );
+      final sell = plan.moves.firstWhere((m) => m.assetId == 'gold18');
+      expect(sell.action, 'SELL');
+      expect(sell.units, closeTo(1, 1e-9));
+    });
+
+    test('a sell never exceeds the units held', () {
+      final plan = rebalancePlan(
+        units: {'sekee': 0.3, 'gold18': 1},
+        prices: {'sekee': 100, 'gold18': 100},
+        targets: {'sekee': 0, 'gold18': 100},
+      );
+      final sell = plan.moves.firstWhere((m) => m.assetId == 'sekee');
+      expect(sell.units, lessThanOrEqualTo(0.3 + 1e-9));
+    });
+
+    test('an asset with a target but no price is reported, not sized', () {
+      final plan = rebalancePlan(
+        units: {'sekee': 1},
+        prices: {'sekee': 100},
+        targets: {'sekee': 50, 'dollar': 50},
+      );
+      expect(plan.missingPrices, ['dollar']);
+      expect(plan.moves.where((m) => m.assetId == 'dollar'), isEmpty);
+    });
+
+    test('held asset absent from targets counts as target zero', () {
+      final plan = rebalancePlan(
+        units: {'sekee': 1, 'gold18': 1},
+        prices: {'sekee': 100, 'gold18': 100},
+        targets: {'sekee': 100},
+      );
+      final sell = plan.moves.firstWhere((m) => m.assetId == 'gold18');
+      expect(sell.units, closeTo(1, 1e-9));
+    });
+
+    test('no holdings or no targets → empty plan', () {
+      expect(rebalancePlan(units: {}, prices: {}, targets: {}).moves, isEmpty);
+      expect(
+        rebalancePlan(
+          units: {'sekee': 1},
+          prices: {'sekee': 100},
+          targets: {},
+        ).moves,
+        isEmpty,
+      );
+      expect(
+        rebalancePlan(
+          units: {'sekee': 1},
+          prices: {'sekee': 100},
+          targets: {'sekee': 0},
+        ).moves,
+        isEmpty,
+      );
+    });
+  });
 }

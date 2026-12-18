@@ -6,7 +6,7 @@
 /// those transactions × Montala's daily price archive. Tabs: امروز (current
 /// value + allocation), تاریخچه (value chart with trade markers),
 /// تراکنش‌ها (log + entry form + CSV export/import), تحلیل (ROI, realized
-/// P/L, MA/volatility).
+/// P/L, rebalancing, MA/volatility).
 library;
 
 import 'dart:convert';
@@ -24,6 +24,7 @@ import '../../core/portfolio/portfolio_csv.dart';
 import '../../core/portfolio/portfolio_models.dart';
 import '../../core/portfolio/portfolio_snapshot.dart';
 import '../../core/portfolio/portfolio_store.dart';
+import '../../core/settings/settings.dart';
 import '../../core/symbols.dart';
 import '../../core/util/format.dart';
 import '../../core/util/jalali.dart';
@@ -31,6 +32,7 @@ import '../../core/util/jalali_picker.dart';
 import '../../core/widgets/android_widgets.dart';
 import '../app_scope.dart';
 import '../theme.dart';
+import '../widgets/amount_field.dart';
 import '../widgets/common.dart';
 
 class NetWorthScreen extends StatefulWidget {
@@ -133,6 +135,9 @@ class _NetWorthScreenState extends State<NetWorthScreen>
                 'تب تحلیل، میانگین متحرک، نوسان ۳۰ روزه و نقاط غیرعادی سری '
                     'ارزش را هم نشان می‌دهد. داده فقط روی دستگاه خودتان '
                     'ذخیره می‌شود.',
+                'بازچینش هدف: درصد دلخواه هر دارایی را بنویسید تا فاصله از '
+                    'وضعیت فعلی و مقدار خرید/فروش لازم (به واحد و تومان) '
+                    'محاسبه شود. هدف‌ها بین اجراها ذخیره می‌شوند.',
                 'تراکنش‌ها و تاریخچه ارزش با CSV خروجی/ورودی می‌شوند — '
                     'قالب m0ntIsRich هم پذیرفته می‌شود. دکمه «محاسبه مجدد» '
                     'ارزش امروز را به تاریخچه ارزش اضافه می‌کند.',
@@ -1544,6 +1549,13 @@ class _AnalysisTab extends StatelessWidget {
               ),
             ),
             const SizedBox(height: Space.m),
+            _RebalanceSection(
+              txs: txs,
+              history: history,
+              basis: basis,
+              inToman: inToman,
+            ),
+            const SizedBox(height: Space.m),
             _section('پویایی سری ارزش'),
             Card(
               child: Padding(
@@ -1661,6 +1673,325 @@ class _AnalysisTab extends StatelessWidget {
               style: const TextStyle(
                   fontSize: 12.5, fontWeight: FontWeight.w700)),
         ],
+      ),
+    );
+  }
+}
+
+// --------------------------------------------------------------------------
+// rebalancing
+
+/// Target-allocation editor and plan — the GUI form of m0ntIsRich's
+/// `--rebalance`. Targets persist through [Settings]; an asset held without a
+/// saved target starts at its current share, so simply opening the tab never
+/// proposes selling everything.
+class _RebalanceSection extends StatefulWidget {
+  final List<PortfolioTx> txs;
+  final Map<String, List<PriceRow>> history;
+  final PriceBasis basis;
+  final bool inToman;
+
+  const _RebalanceSection({
+    required this.txs,
+    required this.history,
+    required this.basis,
+    required this.inToman,
+  });
+
+  @override
+  State<_RebalanceSection> createState() => _RebalanceSectionState();
+}
+
+class _RebalanceSectionState extends State<_RebalanceSection> {
+  final Map<String, TextEditingController> _fields = {};
+  Map<String, double> _saved = {};
+  bool _loaded = false;
+
+  Settings get _settings => AppScope.of(context).settings;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_loaded) return;
+    _loaded = true;
+    _saved = {..._settings.rebalanceTargets};
+  }
+
+  @override
+  void dispose() {
+    for (final c in _fields.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  /// Latest archive price per asset, Toman.
+  Map<String, double> get _prices => {
+        for (final s in kSymbols)
+          if ((widget.history[s.id] ?? const <PriceRow>[]).isNotEmpty)
+            s.id:
+                widget.history[s.id]!.last.byBasis(widget.basis).toDouble(),
+      };
+
+  Map<String, double> get _units {
+    final units = unitsAt(widget.txs, DateTime.now());
+    return {
+      for (final e in units.entries)
+        if (e.value > 1e-9) e.key: e.value,
+    };
+  }
+
+  String _pctText(double v) {
+    final s = v.toStringAsFixed(1).replaceAll(RegExp(r'\.0$'), '');
+    return toPersianDigits(s).replaceAll('.', '٫');
+  }
+
+  double? _parsePct(String text) {
+    final t = normalizeDigits(text).replaceAll('٫', '.').trim();
+    if (t.isEmpty) return null;
+    final v = double.tryParse(t);
+    if (v == null || v.isNaN || v.isInfinite || v < 0) return null;
+    return v;
+  }
+
+  TextEditingController _field(String assetId, double currentPct) {
+    return _fields.putIfAbsent(
+      assetId,
+      () => TextEditingController(
+        text: _pctText(_saved[assetId] ?? currentPct * 100),
+      ),
+    );
+  }
+
+  void _onChanged(String assetId, String text) {
+    final v = _parsePct(text);
+    setState(() {
+      if (v == null) {
+        _saved.remove(assetId);
+      } else {
+        _saved[assetId] = v;
+      }
+    });
+    _settings.setRebalanceTargets(_saved);
+  }
+
+  void _resetToCurrent(Map<String, double> currentPct) {
+    for (final e in currentPct.entries) {
+      _fields[e.key]?.text = _pctText(e.value * 100);
+    }
+    setState(() => _saved = {});
+    _settings.setRebalanceTargets({});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final units = _units;
+    final prices = _prices;
+    final total = units.entries
+        .fold<double>(0, (a, e) => a + e.value * (prices[e.key] ?? 0));
+    final currentPct = <String, double>{
+      for (final e in units.entries)
+        e.key: total > 0 ? e.value * (prices[e.key] ?? 0) / total : 0.0,
+    };
+
+    double valueOf(String id) => (units[id] ?? 0) * (prices[id] ?? 0);
+    final assets = <String>{...units.keys, ..._saved.keys}.toList()
+      ..sort((a, b) {
+        final byValue = valueOf(b).compareTo(valueOf(a));
+        if (byValue != 0) return byValue;
+        return symbolById(a).nameFa.compareTo(symbolById(b).nameFa);
+      });
+
+    // An asset without a saved target starts at its current share.
+    final targets = <String, double>{
+      for (final id in assets)
+        id: _saved[id] ?? (currentPct[id] ?? 0) * 100,
+    };
+    final plan = rebalancePlan(
+      units: units,
+      prices: prices,
+      targets: targets,
+    );
+    final moves = {for (final m in plan.moves) m.assetId: m};
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Padding(
+          padding: EdgeInsets.only(left: Space.xs, bottom: Space.s),
+          child: Text(
+            'بازچینش هدف',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: MontalaColors.inkMuted,
+            ),
+          ),
+        ),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(Space.m),
+            child: assets.isEmpty
+                ? const Text(
+                    'دارایی‌ای برای بازچینش نیست.',
+                    style: TextStyle(
+                        fontSize: 12, color: MontalaColors.inkMuted),
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _summary(plan),
+                      for (var i = 0; i < assets.length; i++) ...[
+                        if (i > 0) const Divider(height: Space.m),
+                        _assetRow(assets[i], currentPct[assets[i]] ?? 0,
+                            moves[assets[i]]),
+                      ],
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: TextButton.icon(
+                          onPressed: () => _resetToCurrent(currentPct),
+                          icon: const Icon(Icons.restart_alt, size: 16),
+                          label: const Text('هدف = وضعیت فعلی'),
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _summary(RebalancePlan plan) {
+    final sum = plan.targetSum;
+    final showNormalizeHint = sum > 0 && (sum - 100).abs() > 0.5;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'ارزش کل: ${_money(plan.totalToman, widget.inToman)}',
+          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: Space.xs),
+        if (plan.moves.isEmpty)
+          const Text(
+            'سبد با هدف‌ها هم‌تراز است (اختلاف کمتر از ۵ درصد پیشنهاد نمی‌شود).',
+            style: TextStyle(fontSize: 11, color: MontalaColors.inkMuted),
+          )
+        else
+          Wrap(
+            spacing: Space.m,
+            runSpacing: 2,
+            children: [
+              if (plan.sellToman > 0)
+                Text(
+                  'بفروش ${_money(plan.sellToman, widget.inToman)}',
+                  style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: MontalaColors.loss),
+                ),
+              if (plan.buyToman > 0)
+                Text(
+                  'بخر ${_money(plan.buyToman, widget.inToman)}',
+                  style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: MontalaColors.gain),
+                ),
+            ],
+          ),
+        if (showNormalizeHint)
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Text(
+              'جمع هدف‌ها ${_pctText(sum)}٪ است؛ سهم‌ها نسبی محاسبه می‌شوند.',
+              style: const TextStyle(
+                  fontSize: 10.5, color: MontalaColors.inkMuted),
+            ),
+          ),
+        if (plan.missingPrices.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Text(
+              'قیمت در دسترس نیست: '
+              '${plan.missingPrices.map((id) => symbolById(id).nameFa).join('، ')}',
+              style: const TextStyle(
+                  fontSize: 10.5, color: MontalaColors.loss),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _assetRow(String id, double currentPct, RebalanceMove? move) {
+    final symbol = symbolById(id);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: Space.s),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  symbol.nameFa,
+                  style: const TextStyle(
+                      fontSize: 13, fontWeight: FontWeight.w600),
+                ),
+              ),
+              Text(
+                'فعلی ${formatDoubleFa(currentPct * 100, 1)}٪',
+                style: const TextStyle(
+                    fontSize: 11, color: MontalaColors.inkMuted),
+              ),
+            ],
+          ),
+          const SizedBox(height: Space.xs),
+          Row(
+            children: [
+              SizedBox(
+                width: 96,
+                child: TextField(
+                  key: ValueKey('rebalance-$id'),
+                  controller: _field(id, currentPct),
+                  onChanged: (text) => _onChanged(id, text),
+                  inputFormatters: [QuantityInputFormatter()],
+                  keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 12.5),
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    labelText: 'هدف',
+                    suffixText: '٪',
+                  ),
+                ),
+              ),
+              const SizedBox(width: Space.m),
+              Expanded(child: _moveText(move, symbol)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _moveText(RebalanceMove? move, AssetSymbol symbol) {
+    if (move == null) {
+      return const Text(
+        'حرکتی لازم نیست',
+        style: TextStyle(fontSize: 11, color: MontalaColors.inkMuted),
+      );
+    }
+    return Text(
+      '${move.isBuy ? 'بخر' : 'بفروش'} '
+      '${formatDoubleFa(move.units, symbol.unitDecimals)} ${symbol.unitFa}'
+      ' · ${_money(move.amountToman, widget.inToman)}',
+      style: TextStyle(
+        fontSize: 11.5,
+        fontWeight: FontWeight.w600,
+        color: move.isBuy ? MontalaColors.gain : MontalaColors.loss,
       ),
     );
   }

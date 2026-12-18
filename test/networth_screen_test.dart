@@ -160,4 +160,40 @@ void main() {
     expect(find.textContaining('۲٫۵ میلیارد'), findsWidgets);
     expect(find.textContaining('تومان'), findsNothing);
   });
+
+  testWidgets('rebalance targets drive the plan and persist', (tester) async {
+    final store = await _seededStore();
+    await _pump(tester, store);
+
+    await tester.tap(find.text('تحلیل'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('بازچینش هدف'), findsOneWidget);
+    // No saved targets: every asset starts at its current share.
+    expect(find.text('حرکتی لازم نیست'), findsNWidgets(2));
+
+    await tester.enterText(
+        find.byKey(const ValueKey('rebalance-sekee')), '۱۰۰');
+    await tester.enterText(
+        find.byKey(const ValueKey('rebalance-gold18')), '۰');
+    await tester.pumpAndSettle();
+
+    expect(find.text('حرکتی لازم نیست'), findsNothing);
+    expect(find.textContaining('بفروش'), findsWidgets);
+    expect(find.textContaining('بخر'), findsWidgets);
+
+    // Targets survive the screen: a fresh Settings reads them back.
+    final reloaded = Settings();
+    await reloaded.load();
+    expect(reloaded.rebalanceTargets['sekee'], 100);
+    expect(reloaded.rebalanceTargets['gold18'], 0);
+
+    // The reset button clears the saved targets.
+    await tester.tap(find.text('هدف = وضعیت فعلی'));
+    await tester.pumpAndSettle();
+    expect(find.text('حرکتی لازم نیست'), findsNWidgets(2));
+    final cleared = Settings();
+    await cleared.load();
+    expect(cleared.rebalanceTargets, isEmpty);
+  });
 }

@@ -5,6 +5,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:montala/core/calc/calculator.dart';
+import 'package:montala/core/net/live_cache.dart';
 import 'package:montala/core/net/live_quotes.dart';
 import 'package:montala/core/settings/settings.dart';
 import 'package:montala/ui/app_scope.dart';
@@ -28,10 +29,25 @@ LiveSnapshot _tgju() => LiveSnapshot(
       },
     );
 
+class _FakeCache implements LiveBoardCache {
+  final Map<String, CachedLiveBoard> boards = {};
+  final List<String> saved = [];
+
+  @override
+  Future<CachedLiveBoard?> load(String source) async => boards[source];
+
+  @override
+  Future<void> save(String source, CachedLiveBoard board) async {
+    saved.add(source);
+    boards[source] = board;
+  }
+}
+
 Future<void> _pumpBoard(
   WidgetTester tester, {
   required Future<LiveSnapshot> Function() tgjuLoader,
   required Future<LiveSnapshot> Function() estjtLoader,
+  LiveBoardCache? cache,
 }) async {
   tester.view.physicalSize = const Size(900, 1500);
   tester.view.devicePixelRatio = 1.0;
@@ -52,6 +68,7 @@ Future<void> _pumpBoard(
             tgjuLoader: tgjuLoader,
             estjtLoader: estjtLoader,
             estjtMinInterval: Duration.zero,
+            cache: cache,
           ),
         ),
       ),
@@ -119,5 +136,45 @@ void main() {
     expect(find.text('—'), findsWidgets);
     expect(find.textContaining('tgju قطع'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('offline launch shows the last saved readings, marked stale',
+      (tester) async {
+    final cache = _FakeCache();
+    cache.boards['tgju'] = CachedLiveBoard(
+      savedAt: DateTime(2026, 11, 20, 16, 50),
+      cells: const {'sekee': LiveCell(value: 253700000, stale: true)},
+    );
+    await _pumpBoard(
+      tester,
+      tgjuLoader: () async => throw Exception('offline'),
+      estjtLoader: () async => throw Exception('offline'),
+      cache: cache,
+    );
+    await tester.pumpAndSettle();
+
+    // tgju keeps the saved reading and the estjt column inherits it visibly.
+    expect(find.text('۲۵۳٬۷۰۰٬۰۰۰'), findsNWidgets(2));
+    expect(find.text('کهنه'), findsOneWidget);
+    expect(find.text('از tgju'), findsOneWidget);
+    // The strip keeps the saved reading's time, not the failed attempt's.
+    expect(find.textContaining('۱۶:۵۰'), findsOneWidget);
+  });
+
+  testWidgets('a successful reading is saved for the next launch',
+      (tester) async {
+    final cache = _FakeCache();
+    await _pumpBoard(
+      tester,
+      tgjuLoader: () async => _tgju(),
+      estjtLoader: () async => throw Exception('timeout'),
+      cache: cache,
+    );
+    await tester.pumpAndSettle();
+
+    expect(cache.saved, contains('tgju'));
+    expect(cache.boards['tgju']!.cells['sekee']!.value, 253700000);
+    // estjt returned nothing fresh, so nothing is stored under its name.
+    expect(cache.saved, isNot(contains('estjt')));
   });
 }

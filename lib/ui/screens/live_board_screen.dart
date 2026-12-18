@@ -13,6 +13,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/calc/calculator.dart';
+import '../../core/net/live_cache.dart';
 import '../../core/net/live_quotes.dart';
 import '../../core/util/format.dart';
 import '../app_scope.dart';
@@ -30,6 +31,7 @@ class LiveBoardScreen extends StatefulWidget {
     @visibleForTesting this.tgjuLoader,
     @visibleForTesting this.estjtLoader,
     @visibleForTesting this.estjtMinInterval = const Duration(seconds: 30),
+    @visibleForTesting this.cache,
   });
 
   /// Test seam for the store-screenshot goldens: render the board from these
@@ -51,6 +53,9 @@ class LiveBoardScreen extends StatefulWidget {
   /// Tests that exercise alternating failures pass [Duration.zero].
   final Duration estjtMinInterval;
 
+  /// Test seam for the last-readings cache; null → SharedPreferences.
+  final LiveBoardCache? cache;
+
   @override
   State<LiveBoardScreen> createState() => _LiveBoardScreenState();
 }
@@ -71,7 +76,14 @@ class _LiveBoardScreenState extends State<LiveBoardScreen> {
   bool _busy = false;
   int _countdown = kRefreshSeconds;
   Timer? _ticker;
+
+  /// Last successful reading (a fetch or the restored cache); never a failed
+  /// attempt, so an offline launch keeps the cache's real time.
   DateTime? _lastRefresh;
+
+  /// Last completed fetch round, success or not.
+  DateTime? _lastAttempt;
+  late final LiveBoardCache _cache;
 
   // estjt asks one at a time, waits between attempts, and backs off after a
   // failure. Kept here (not in the fetch function) so manual refreshes share
@@ -102,6 +114,7 @@ class _LiveBoardScreenState extends State<LiveBoardScreen> {
   @override
   void initState() {
     super.initState();
+    _cache = widget.cache ?? PrefsLiveBoardCache();
     final seeded = widget.seedTgju != null || widget.seedEstjt != null;
     if (seeded) {
       // Golden-render path: fixed snapshots, no network, no ticker.
@@ -113,8 +126,64 @@ class _LiveBoardScreenState extends State<LiveBoardScreen> {
       }
       return;
     }
-    _refresh();
+    _restoreThenRefresh();
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
+  }
+
+  /// Shows the last saved readings first (marked stale by the cache), then
+  /// fetches: an offline launch keeps the board instead of going blank.
+  Future<void> _restoreThenRefresh() async {
+    await _restoreCache();
+    if (!mounted) return;
+    await _refresh();
+  }
+
+  Future<void> _restoreCache() async {
+    CachedLiveBoard? tgju;
+    CachedLiveBoard? estjt;
+    try {
+      tgju = await _cache.load('tgju');
+      if (!kIsWeb) estjt = await _cache.load('estjt');
+    } catch (_) {
+      return; // A broken cache must never block the board.
+    }
+    if (!mounted) return;
+    setState(() {
+      var restored = false;
+      if (tgju != null && _allEmpty(_tgjuCells)) {
+        _tgjuCells = tgju.cells;
+        restored = restored || tgju.cells.isNotEmpty;
+      }
+      if (estjt != null && _allEmpty(_estjtCells)) {
+        _estjtCells = estjt.cells;
+        restored = restored || estjt.cells.isNotEmpty;
+      }
+      final times = [
+        if (tgju != null && tgju.cells.isNotEmpty) tgju.savedAt,
+        if (estjt != null && estjt.cells.isNotEmpty) estjt.savedAt,
+      ];
+      if (restored && times.isNotEmpty) {
+        _lastRefresh = times.reduce((a, b) => a.isAfter(b) ? a : b);
+      }
+    });
+  }
+
+  bool _allEmpty(Map<String, LiveCell> cells) =>
+      cells.values.every((c) => c.value == null);
+
+  void _noteAttempt(LiveSnapshot snap) {
+    _lastAttempt = DateTime.now();
+    if (snap.cells.values.any((c) => c.value != null)) {
+      _lastRefresh = _lastAttempt;
+    }
+  }
+
+  void _saveCache(String source, Map<String, LiveCell> cells) {
+    if (_allEmpty(cells)) return;
+    unawaited(_cache.save(
+      source,
+      CachedLiveBoard(savedAt: DateTime.now(), cells: cells),
+    ));
   }
 
   @override
@@ -148,7 +217,7 @@ class _LiveBoardScreenState extends State<LiveBoardScreen> {
     final tgju = await _fetchTgju();
     if (!mounted) return;
     setState(() {
-      _lastRefresh = DateTime.now();
+      _noteAttempt(tgju);
       _applyTgju(tgju, prevTgju);
     });
 
@@ -159,7 +228,10 @@ class _LiveBoardScreenState extends State<LiveBoardScreen> {
       final estjt = await _fetchEstjt();
       _estjtInFlight = false;
       if (!mounted) return;
-      setState(() => _applyEstjt(estjt, prevEstjt));
+      setState(() {
+        _noteAttempt(estjt);
+        _applyEstjt(estjt, prevEstjt);
+      });
     }
 
     if (!mounted) return;
@@ -179,14 +251,17 @@ class _LiveBoardScreenState extends State<LiveBoardScreen> {
     _tgjuStale = snap.stale ||
         _tgjuCells.values.any((c) => c.value != null && c.stale);
     _tgjuNote = snap.note;
+    if (snap.cells.values.any((c) => c.value != null)) {
+      _saveCache('tgju', _tgjuCells);
+    }
   }
 
   void _applyEstjt(LiveSnapshot snap, Map<String, LiveCell> prev) {
-    _estjtCells = mergeCells(previous: prev, fresh: snap.cells);
+    final merged = mergeCells(previous: prev, fresh: snap.cells);
     // A symbol estjt cannot serve falls back to the same tgju row, visibly
     // tagged — never to a fabricated number.
     _estjtCells = fallbackMissing(
-      primary: _estjtCells,
+      primary: merged,
       fallback: _tgjuCells,
       source: 'tgju',
     );
@@ -203,6 +278,11 @@ class _LiveBoardScreenState extends State<LiveBoardScreen> {
       (c) => c.value != null && (c.stale || c.fallbackSource != null),
     );
     _estjtNote = snap.note;
+    if (snap.cells.values.any((c) => c.value != null)) {
+      // Save the estjt readings only: fallback cells belong to tgju and must
+      // not come back next launch labelled as estjt.
+      _saveCache('estjt', merged);
+    }
   }
 
   bool _estjtDue(DateTime now) {
@@ -278,7 +358,9 @@ class _LiveBoardScreenState extends State<LiveBoardScreen> {
                     'تومان» بین تومان و ریال جابه‌جا می‌شود؛ انس جهانی همیشه '
                     'دلاری است.',
                 'در قطعی شبکه، آخرین مقادیر با رنگ کم‌رنگ می‌مانند و بار '
-                    'کش/قطع بالا صفحه دیده می‌شود. ستون estjt فقط روی نسخه‌های '
+                    'کش/قطع بالا صفحه دیده می‌شود؛ آخرین قرائت موفق روی '
+                    'دستگاه ذخیره می‌شود و در اجرای بعدی هم بدون اینترنت با '
+                    'نشان «کهنه» دیده می‌شود. ستون estjt فقط روی نسخه‌های '
                     'بومی (اندروید/ویندوز/لینوکس) کار می‌کند — آن سایت هدر '
                     'CORS ندارد و نسخه وب فقط tgju را نشان می‌دهد.',
               ],
@@ -316,10 +398,15 @@ class _LiveBoardScreenState extends State<LiveBoardScreen> {
       problems.add('estjt قطع — آخرین مقدار یا جایگزین tgju');
     }
 
-    final updated = _lastRefresh == null
-        ? 'در حال دریافت…'
-        : 'آخرین به‌روزرسانی: ${_clock(_lastRefresh!)} — به‌روزرسانی بعدی تا '
-            '${toPersianDigits('$_countdown')} ثانیه';
+    final String updated;
+    if (_lastRefresh != null) {
+      updated = 'آخرین به‌روزرسانی: ${_clock(_lastRefresh!)} — به‌روزرسانی '
+          'بعدی تا ${toPersianDigits('$_countdown')} ثانیه';
+    } else if (_lastAttempt != null) {
+      updated = 'دریافت داده ممکن نشد (آخرین تلاش: ${_clock(_lastAttempt!)}).';
+    } else {
+      updated = 'در حال دریافت…';
+    }
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(Space.l, Space.s, Space.l, 0),

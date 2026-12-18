@@ -180,3 +180,152 @@ double _std(List<double> xs) {
       xs.fold(0.0, (a, b) => a + (b - mean) * (b - mean)) / xs.length;
   return math.sqrt(variance);
 }
+
+/// One trade suggested by [rebalancePlan].
+@immutable
+class RebalanceMove {
+  /// One of Montala's symbol ids (see `core/symbols.dart`).
+  final String assetId;
+
+  /// 'BUY' or 'SELL'.
+  final String action;
+
+  /// Units to trade, always positive.
+  final double units;
+
+  /// Toman value of the trade, always positive.
+  final double amountToman;
+
+  /// Current share of the portfolio, 0..1.
+  final double currentPct;
+
+  /// Target share after normalizing the entered weights, 0..1.
+  final double targetPct;
+
+  /// Latest unit price used, Toman.
+  final double priceToman;
+
+  const RebalanceMove({
+    required this.assetId,
+    required this.action,
+    required this.units,
+    required this.amountToman,
+    required this.currentPct,
+    required this.targetPct,
+    required this.priceToman,
+  });
+
+  bool get isBuy => action == 'BUY';
+}
+
+/// Result of [rebalancePlan]: the trades plus what could not be planned.
+@immutable
+class RebalancePlan {
+  /// SELL moves first (they fund the buys), then BUY; each group largest
+  /// first.
+  final List<RebalanceMove> moves;
+
+  /// Assets that have a target but no usable price, so no trade could be
+  /// sized for them.
+  final List<String> missingPrices;
+
+  /// Current portfolio value, Toman.
+  final double totalToman;
+
+  /// Sum of the entered target weights, in the caller's scale. The plan
+  /// normalizes by it, so `{sekee: 45, gold18: 55}` and
+  /// `{sekee: 0.45, gold18: 0.55}` give the same moves.
+  final double targetSum;
+
+  const RebalancePlan({
+    required this.moves,
+    required this.missingPrices,
+    required this.totalToman,
+    required this.targetSum,
+  });
+
+  double get buyToman =>
+      moves.where((m) => m.isBuy).fold(0.0, (a, m) => a + m.amountToman);
+
+  double get sellToman =>
+      moves.where((m) => !m.isBuy).fold(0.0, (a, m) => a + m.amountToman);
+}
+
+/// Rebalancing advisor — the GUI successor of m0ntIsRich's
+/// `calculate_rebalance`: given what is held, today's prices and the target
+/// share of each asset, it returns the buys and sells that reach the targets.
+///
+/// Differences from the Python original, all because the GUI has real data:
+///  * prices are the archive's latest unit prices, not a hard-coded dict,
+///  * targets are normalized (the source assumed they already summed to 1),
+///  * a SELL can never exceed the units held,
+///  * assets without a price are reported in [RebalancePlan.missingPrices]
+///    instead of being sized with a division by a fake price of 1.
+///
+/// [targets] may omit a held asset: it is then treated as target 0 (the
+/// allocation is described for the whole portfolio). A drift of at most
+/// [driftThreshold] (5 percentage points, the source's own cutoff) is ignored
+/// so tiny moves do not produce noise.
+RebalancePlan rebalancePlan({
+  required Map<String, double> units,
+  required Map<String, double> prices,
+  required Map<String, double> targets,
+  double driftThreshold = 0.05,
+}) {
+  double priceOf(String asset) => prices[asset] ?? 0;
+  final held = <String, double>{
+    for (final e in units.entries) e.key: math.max(e.value, 0),
+  };
+  final total = held.entries.fold<double>(
+      0, (sum, e) => sum + (priceOf(e.key) > 0 ? e.value * priceOf(e.key) : 0));
+  final targetSum =
+      targets.values.where((t) => t > 0).fold<double>(0, (a, b) => a + b);
+  if (total <= 0 || targetSum <= 0) {
+    return RebalancePlan(
+      moves: const [],
+      missingPrices: const [],
+      totalToman: total,
+      targetSum: targetSum,
+    );
+  }
+
+  final assets = <String>{...held.keys, ...targets.keys}.toList()..sort();
+  final moves = <RebalanceMove>[];
+  final missing = <String>[];
+  for (final asset in assets) {
+    final targetPct = (targets[asset] ?? 0) / targetSum;
+    final price = priceOf(asset);
+    final heldUnits = held[asset] ?? 0;
+    if (targetPct > 0 && price <= 0) {
+      missing.add(asset);
+      continue;
+    }
+    if (price <= 0) continue;
+    final currentPct = heldUnits * price / total;
+    final drift = targetPct - currentPct;
+    if (drift.abs() <= driftThreshold + 1e-12) continue;
+    final amount = drift.abs() * total;
+    var tradeUnits = amount / price;
+    if (drift < 0) tradeUnits = math.min(tradeUnits, heldUnits);
+    if (tradeUnits <= 1e-9) continue;
+    moves.add(RebalanceMove(
+      assetId: asset,
+      action: drift > 0 ? 'BUY' : 'SELL',
+      units: tradeUnits,
+      amountToman: tradeUnits * price,
+      currentPct: currentPct,
+      targetPct: targetPct,
+      priceToman: price,
+    ));
+  }
+  moves.sort((a, b) {
+    if (a.isBuy != b.isBuy) return a.isBuy ? 1 : -1;
+    return b.amountToman.compareTo(a.amountToman);
+  });
+  return RebalancePlan(
+    moves: List.unmodifiable(moves),
+    missingPrices: List.unmodifiable(missing),
+    totalToman: total,
+    targetSum: targetSum,
+  );
+}

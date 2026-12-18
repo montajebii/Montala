@@ -1,6 +1,8 @@
 /// Persistent user preferences (SharedPreferences-backed).
 library;
 
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -16,6 +18,7 @@ class Settings extends ChangeNotifier {
   static const _kAndroidPromptSeen = 'android_prompt_seen';
   static const _kIosInstallHintSeen = 'ios_install_hint_seen';
   static const _kTvMode = 'tv_mode';
+  static const _kRebalanceTargets = 'rebalance_targets';
 
   /// Null when preferences could not be opened (blocked storage, a browser
   /// that never answered). The app then runs with the defaults and the setters
@@ -34,6 +37,10 @@ class Settings extends ChangeNotifier {
   /// platform": TV devices and TV browsers start in TV mode.
   bool? _tvMode;
 
+  /// Target allocation of the net-worth tool, in the scale the user typed
+  /// (percent points). Empty means "no targets yet".
+  Map<String, double> _rebalanceTargets = const {};
+
   bool get inToman => _inToman;
   PriceBasis get basis => _basis;
   bool get splitAmount => _splitAmount;
@@ -49,6 +56,10 @@ class Settings extends ChangeNotifier {
 
   /// Explicit TV-mode choice; null means auto-detect.
   bool? get tvMode => _tvMode;
+
+  /// Target allocation of the net-worth tool as last entered (percent
+  /// points, e.g. `{'sekee': 45}`). [rebalancePlan] normalizes it.
+  Map<String, double> get rebalanceTargets => _rebalanceTargets;
   UnitDisplay get unit => _inToman ? UnitDisplay.toman : UnitDisplay.rial;
 
   /// True when the cached data is older than [maxAge].
@@ -71,7 +82,26 @@ class Settings extends ChangeNotifier {
     _basis = basisName == 'open' ? PriceBasis.open : PriceBasis.close;
     final last = prefs.getString(_kLastUpdate);
     _lastUpdate = last == null ? null : DateTime.tryParse(last);
+    _rebalanceTargets = _decodeTargets(prefs.getString(_kRebalanceTargets));
     notifyListeners();
+  }
+
+  /// Malformed or hand-edited JSON must never block startup: anything that is
+  /// not a map of positive numbers is dropped.
+  static Map<String, double> _decodeTargets(String? raw) {
+    if (raw == null || raw.isEmpty) return const {};
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return const {};
+      final out = <String, double>{};
+      decoded.forEach((key, value) {
+        if (key is! String || value is! num || value < 0) return;
+        out[key] = value.toDouble();
+      });
+      return Map.unmodifiable(out);
+    } on FormatException {
+      return const {};
+    }
   }
 
   Future<void> setInToman(bool v) async {
@@ -125,6 +155,16 @@ class Settings extends ChangeNotifier {
   Future<void> setLastUpdate(DateTime v) async {
     _lastUpdate = v;
     await _prefs?.setString(_kLastUpdate, v.toIso8601String());
+    notifyListeners();
+  }
+
+  Future<void> setRebalanceTargets(Map<String, double> v) async {
+    final clean = <String, double>{
+      for (final e in v.entries)
+        if (e.value >= 0) e.key: e.value,
+    };
+    _rebalanceTargets = Map.unmodifiable(clean);
+    await _prefs?.setString(_kRebalanceTargets, jsonEncode(clean));
     notifyListeners();
   }
 }
